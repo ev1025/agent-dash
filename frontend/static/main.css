@@ -575,7 +575,7 @@ dialog.fview { width: min(1280px, 96vw); height: 96dvh; max-height: 96dvh; paddi
 #synth-stage .gen-list { display: none; }
 .look { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .big { position: relative; min-width: 0; min-height: 0; }
-#gen-label, #gen-miss-at { position: absolute; left: calc(var(--cx, 0px) + 8px); top: calc(var(--cy, 0px) + 8px); max-width: calc(100% - 2 * var(--cx, 0px) - 16px); padding: 2px 8px; border-radius: var(--r-xs); background: var(--scrim); color: var(--tx); font-size: var(--fs-5); pointer-events: none; }  /* 그림 왼쪽 위 반투명 글(조각 78, 빈 띠 --cx · --cy는 gen.js) */
+#gen-label, #gen-miss-at { position: absolute; left: calc(var(--cx, 0px) + 8px); top: calc(var(--cy, 0px) + 8px); max-width: calc(100% - 2 * var(--cx, 0px) - 16px); padding: 2px 8px; border-radius: var(--r-xs); background: #000b; color: #fff; font-size: var(--fs-5); pointer-events: none; }  /* 그림 왼쪽 위 반투명 글(조각 78, 빈 띠 --cx · --cy는 gen.js) */
 #gen-label:empty, #gen-miss-at:empty { display: none; }
 #gen-miss-big[hidden] + #gen-miss-at { position: static; }  /* 그림을 못 받으면 글만 */
 .gen-list { scrollbar-width: none; }  /* 막대 없이 휠 · 손가락 · 키로 스크롤(조각 36) */
@@ -654,7 +654,7 @@ dialog.fview { width: min(1280px, 96vw); height: 96dvh; max-height: 96dvh; paddi
 .pose { display: block; width: 100%; height: auto; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; }  /* 그림이 카드를 꽉 채움 */
 .pose .thumb { border-radius: 0; }
 .pose { position: relative; }
-.pose .cap { position: absolute; left: 4px; top: 4px; max-width: calc(100% - 8px); padding: 1px 6px; border-radius: var(--r-xs); background: #000b; color: var(--tx); font-size: var(--fs-5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }  /* 자세 이름(조각 33) */
+.pose .cap { position: absolute; left: 4px; top: 4px; max-width: calc(100% - 8px); padding: 1px 6px; border-radius: var(--r-xs); background: #000b; color: #fff; font-size: var(--fs-5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }  /* 자세 이름(조각 33) */
 .pose span.thumb { display: grid; place-items: center; aspect-ratio: 4 / 3; color: var(--tx3); font-size: var(--fs-4); }  /* 그림이 아직 없는 줄 */
 .pose:focus-visible { outline-offset: -2px; }
 .used > .row { gap: 0; flex-wrap: nowrap; padding: 2px 4px; }  /* 시간 없이 기능 단추만 고르게 */

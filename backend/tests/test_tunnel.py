@@ -165,3 +165,18 @@ def test_log_keeps_file_small(tmp_path):
     tunnel.write_log(path, "새 줄")
     text = path.read_text(encoding="utf-8")
     assert path.stat().st_size < 200_000 and text.endswith("새 줄\n")
+
+
+def test_missing_ssh_is_logged(tmp_path, monkeypatch):
+    """ssh가 정해 둔 자리에도 PATH에도 없으면 조용히 죽지 않고 기록에 남긴다. 정해 둔 자리에 없으면 PATH의 ssh를 쓴다"""
+    monkeypatch.setattr(tunnel, "LOG", tmp_path / "log")
+    monkeypatch.setattr(tunnel, "SSH", str(tmp_path / "none" / "ssh.exe"))
+    monkeypatch.setattr(tunnel.shutil, "which", lambda name: None)
+    monkeypatch.setattr("sys.argv", ["tunnel.py", "--port", str(free_port())])
+    tunnel.main()
+    assert "ssh를 띄우지 못함" in (tmp_path / "log").read_text(encoding="utf-8")
+    used = []
+    monkeypatch.setattr(tunnel.shutil, "which", lambda name: "/path/ssh")
+    monkeypatch.setattr(tunnel, "run", lambda cmd, port, log: used.append(cmd[0]))
+    tunnel.main()
+    assert used == ["/path/ssh"]

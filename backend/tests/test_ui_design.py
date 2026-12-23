@@ -202,7 +202,7 @@ def test_design_2d_judge_view_list_and_big_image():
     assert "display: none;" in rule("#synth-stage .gen-list")  # 조건 칸 샘플에는 실행 목록 없음
     assert "gen-side" not in d2 and "gen-runbar" not in css and "gen-where" not in css and "gen-count" not in css
     label = rule("#gen-label, #gen-miss-at")  # 그림 왼쪽 위 반투명 글(판정 보기 · 취소 탭 근거 장이 같이 씀, 조각 82): 누르기 · 휠은 그림이 받음, 빈 띠(--cx · --cy)는 건너뜀
-    for word in ("position: absolute;", "var(--cx", "var(--cy", "background: var(--scrim);", "pointer-events: none;"):
+    for word in ("position: absolute;", "var(--cx", "var(--cy", "background: #000b; color: #fff;", "pointer-events: none;"):
         assert word in label, word
     assert "position: relative;" in rule(".big")
     assert "background: var(--card2);" in rule(".miss-pane") and "border: 1px solid var(--line);" in rule(".miss-pane")  # 칸 안 칸(docs/ui.md)

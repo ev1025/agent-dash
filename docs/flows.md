@@ -293,7 +293,7 @@
 
 | 기존 안전장치 | 흐름에서 |
 |---|---|
-| Host · Origin 검사 · 쿠키 입장 | 흐름 경로 5개도 `Guard` 아래(경로 시험에 들어감) |
+| Host · Origin 검사 · 쿠키 입장 | 흐름 경로 7개(`flow_router.py`)도 `Guard` 아래(경로 시험에 들어감) |
 | 본문 크기 제한 | 1MiB 그대로, 입력은 등록표 칸만 · 의견 2000자 |
 | CSP `default-src 'self'` · `textContent` · 인라인 스크립트/스타일 · 외부 주소 금지 | `runs.js`도 같은 정적 검사. 승인 내용(Claude 글 포함)은 글자로만 |
 | 자식 환경변수 허용 목록(`ANTHROPIC_*` 금지) | 흐름은 자식을 직접 띄우지 않는다(턴 · 작업 실행기만). LangSmith · 엄격 msgpack 값은 상황판 프로세스 안에만 |
@@ -413,7 +413,6 @@
 - 뜬 뒤 `GET /api/workflows`의 engine "ok", 오류 줄 없음
 - `var/checkpoints.sqlite`(+ `-wal` · `-shm`) 권한 600 · `var/` 700(저장소를 둔 디스크의 기본 ACL이 var 아래로 새지 않는지 `getfacl`)
 - 흐름이 도는 동안 uvicorn 프로세스의 바깥 연결이 없는지(`ss -tnp`): LangSmith로 나가지 않음. 서비스 환경에 `LANGSMITH_*` · `LANGCHAIN_*`(특히 `LANGCHAIN_TRACING`)가 있는지
-- 가이드 단계 실제 턴: 시작 이벤트의 `tools`가 비었는지(`--tools ""` 실측), 모델 Sonnet, 하루 수 +1
 - `uv run pytest`로 17(리눅스 전용) 포함 전체, 17 통과 필수
 - 브라우저 확인 3줄(재시작은 확인받음), 실제 Claude 3 ~ 4턴
 - 검수 실측 1턴(7절 물음 3): GPU 서버 임시 폴더에 임시 스킬 `.claude/skills/qa-probe/SKILL.md`(정해진 낱말을 답하게) -> 그 폴더에서 상황판 턴과 같은 플래그(`--permission-prompts none` · `--strict-mcp-config`) · 허용 목록 환경에 `--tools "Read,Grep,Glob"` · `--model sonnet` · `--effort low`로 `/qa-probe` 1번 -> `init.tools` · 오류 여부 · 답에 그 낱말이 있는지(안 불리면 스킬 내용을 프롬프트에 붙이는 길로) -> 결과 기록, 임시 폴더 지움
@@ -442,13 +441,13 @@
 
 ## 한계 · 미실측
 
-- 미실측: 흐름의 실제 Claude 턴(가이드 단계 · 물음 3 검수 실측 1턴)과 6.4절 배치 확인 목록
+- 실측(GPU 서버, 실제 Claude): 견본 흐름 1회(2026-12-15: 가이드 1회 뒤 승인 단계에서 멈춤 · 승인 -> 끝, `--tools ""`의 시작 이벤트 `tools`는 빈 목록), 공공문서 흐름은 검수까지(2026-12-21, `docs/docs_flow.md` 한계 · 미실측 절)
+- 미실측: 물음 3의 검수 스킬(`/qa-<분야>`) 실측 1턴과 6.4절 배치 확인 목록
 - GPU 서버의 딸린 패키지 목록 · `.venv` 크기
 - 강제 종료 뒤 `invoke(None)`이 그 노드만 다시 도는지 · 남은 도구 프로세스가 꺼지는지 -> 시험 17(리눅스)
 - 승인 값을 받은 직후(승인 단계 끝 저장 전) 죽으면 다시 묻는지 · 받은 값이 남는지(어느 쪽이든 부작용 없음)
 - `langsmith`가 import 때 네트워크를 쓰는지(물려받은 환경이 켜도 판정이 꺼지는 것은 PC 시험 24) -> 배치 때 바깥 연결 확인
 - `LANGCHAIN_TRACING`(옛 v1 이름)이 true인 환경은 `invoke`가 콜백을 만들 때 langchain_core가 `RuntimeError`(v1 추적은 더 이상 없음)를 내 흐름이 "단계 오류"로 멈춘다(자료는 나가지 않고 조용히 넘어가지도 않음, 탐침 · 설치본 `callbacks/manager.py`). 막으려면 맨 위 덮어쓰기에 1줄
-- `--tools ""`가 GPU 서버 claude에서 `init.tools`를 비우는지(문서로만 확인) -> 배치 확인
 - 도구를 줄인 `-p`에서 스킬이 불리는지 · `--tools`에 없는 이름의 처리 -> 물음 3
 - `graph.py`를 고친 뒤 멈춰 있던 체크포인트를 이어 가는지(노드 이름이 같으면 될 것으로 봄)
 - 0.2초 조회의 부담(무시할 만하다고 봄) · 실행 1번의 체크포인트 크기

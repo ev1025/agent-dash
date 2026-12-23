@@ -1854,7 +1854,12 @@ def test_session_attachment_upload_and_validation(client, env, monkeypatch):
     saved = Path(body["path"])
     assert saved.is_file() and saved.read_bytes() == b"hello attachment"
     assert str(env.work) in str(saved) and ".agent_dash_uploads" in str(saved)
-    assert (saved.parents[1] / ".gitignore").read_text(encoding="utf-8") == "*\n"  # 작업 폴더 git에 첨부가 담기지 않는다
+    ignore = saved.parents[1] / ".gitignore"
+    assert ignore.read_bytes() == b"*\n"  # 작업 폴더 git에 첨부가 담기지 않는다
+    ignore.unlink()  # .gitignore 없이 이미 있던 첨부 폴더에도 다음 첨부 때 생긴다
+    assert up("again.txt", b"x").status_code == 201 and ignore.read_bytes() == b"*\n"
+    ignore.write_bytes(b"*\n!keep\n")  # 이미 있으면 건드리지 않는다
+    assert up("third.txt", b"x").status_code == 201 and ignore.read_bytes() == b"*\n!keep\n"
     assert up("../evil.txt", b"x").status_code == 400
     assert up("run.exe", b"x").status_code == 400
     assert up("empty.txt", b"").status_code == 400

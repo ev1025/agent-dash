@@ -1497,8 +1497,8 @@ class Runner:
         if root.is_symlink() or sub.is_symlink():
             return 400, "올바르지 않은 첨부 경로입니다"
         root.mkdir(parents=True, exist_ok=True)
-        if not (ignore := root / ".gitignore").exists():  # 작업 폴더가 git 저장소여도 첨부가 커밋에 담기지 않게
-            ignore.write_text("*\n", encoding="utf-8")
+        with contextlib.suppress(FileExistsError), open(root / ".gitignore", "xb") as f:  # 첨부가 작업 폴더 git에 담기지 않게
+            f.write(b"*\n")
         sub.mkdir(exist_ok=True)
         part = sub / f".part-{uuid.uuid4().hex}"
         dest = sub / f"{uuid.uuid4().hex[:8]}_{clean}"

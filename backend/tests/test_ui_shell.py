@@ -184,6 +184,18 @@ def test_wait_color_is_not_warning():
         assert min(contrast(nav[k], p["--side"]) for p in (light, dark)) >= 4.5, k
 
 
+def test_text_on_pictures():
+    """그림 위 글처럼 바탕을 어둡게 고정한 글은 글색도 고정한다. 글색만 화면 색을 따라가면(--tx) 밝은 화면에서 어두운 바탕에 남색 글이 된다"""
+    dark = r"background: (?:#000[0-9a-f]?|rgba\((?:0, 0, 0|9, 9, 11), [\d.]+\)|var\(--scrim\));"
+    seen = []
+    for f in ("main.css", "docs.css"):
+        for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", read(f), flags=re.S)):
+            if re.search(dark, body) and "color: " in body:
+                assert not re.search(r"(?<![\w-])color: var\(", body), (f, sel.strip())
+                seen.append(sel.strip())
+    assert {".pose .cap", "#gen-label, #gen-miss-at", ".docs .stage > .no", ".docs .strip .no"} <= set(seen), seen
+
+
 def test_theme_switch():
     """조각 99: 머리줄 알림 왼쪽 단추로 바꾸고 이 브라우저에 기억,
     첫 그림 전에 boot.js가 붙인다(인라인 스크립트 없음). 단추 그림은 밝은 화면 = 달 · 어두운 화면 = 해(CSS로만)"""

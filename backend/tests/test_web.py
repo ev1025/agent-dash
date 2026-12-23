@@ -135,6 +135,14 @@ def test_old_pc_host_is_not_moved_when_config_lists_it(client, env):
     """config가 127.0.0.1:1025를 직접 받거나 새 이름을 받지 않으면 넘기지 않는다(넘긴 곳이 bad host가 되지 않게)"""
     assert client.get("/enter", headers={"Host": "127.0.0.1:1025"}, follow_redirects=False).status_code == 400
 
+def test_relative_var_becomes_absolute(env, monkeypatch):
+    """상대 경로 AGENT_DASH_VAR도 절대 경로로: claude는 작업 폴더에서 돌아 상대 경로의 턴 설정 파일을 찾지 못한다"""
+    monkeypatch.chdir(env.var.parent)
+    monkeypatch.setenv("AGENT_DASH_VAR", env.var.name)
+    var = create_app().state.store.var
+    assert var.is_absolute() and var.samefile(env.var)
+
+
 def test_post_needs_same_origin(client, env):
     login(client, env)
     sid = make_session(client)

@@ -23,12 +23,13 @@ ORIGIN = {"Origin": BASE}
 @pytest.fixture
 def env(tmp_path):
     """임시 var · 작업 폴더 · 가짜 claude 설정. 리눅스에서 훅 소켓 경로가 100바이트를 넘으면 var를 /tmp의 짧은 폴더에.
-    작업은 격리 끔 · 가짜 nvidia-smi(상태 파일 gpu.json)"""
+    작업은 격리 끔 · 가짜 nvidia-smi(상태 파일은 var 옆 gpu.json: fake_tool.py도 거기에 적는다)"""
     var, short = tmp_path / "var", None
     if os.name != "nt" and len(str(var / "run" / "hook.sock").encode()) > 100:
         short = Path(tempfile.mkdtemp(prefix="ad-", dir="/tmp"))
         var = short / "var"
     var.mkdir()
+    gpu = var.parent / "gpu.json"
     ctl = tmp_path / "ctl.json"
     ctl.write_text("{}", encoding="utf-8")
     cfg = {
@@ -41,12 +42,11 @@ def env(tmp_path):
         "stop_grace_s": 1.0,
         "auth_cache_s": 0,
         "bwrap": None,
-        "nvidia_smi": [sys.executable, str(HERE / "fake_nvidia_smi.py"), "--state", str(tmp_path / "gpu.json")],
+        "nvidia_smi": [sys.executable, str(HERE / "fake_nvidia_smi.py"), "--state", str(gpu)],
         "gpu_uuid": FAKE_UUID,
     }
     (var / "config.json").write_text(json.dumps(cfg), encoding="utf-8")
-    yield SimpleNamespace(var=var, work=tmp_path / "work", ctl=ctl, calls_file=tmp_path / "calls.jsonl",
-                          gpu=tmp_path / "gpu.json")
+    yield SimpleNamespace(var=var, work=tmp_path / "work", ctl=ctl, calls_file=tmp_path / "calls.jsonl", gpu=gpu)
     if short:
         shutil.rmtree(short, ignore_errors=True)
 

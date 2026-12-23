@@ -86,7 +86,7 @@ const DATA = {
               "summary": "자동 탈락은 시드만 바꿔 3번까지 다시",
               "pipeline": {
                 "input": "생성 그림",
-                "engine": "자동 탈락 7가지(점수는 표시만)",
+                "engine": "자동 탈락 8가지(점수는 표시만)",
                 "output": "통과 · 실패 · 시도 수"
               },
               "slots": {
@@ -276,14 +276,14 @@ const DATA = {
               "id": "docs_ppt_render_slot",
               "title": "변환 · 검사",
               "slotStatus": "연결됨",
-              "summary": "초안을 pptx로 바꾸고 PDF · 쪽 수를 본다",
+              "summary": "Claude가 쓴 장 코드로 pptx를 만들고 PDF · 장 그림 · 측정표를 본다",
               "pipeline": {
-                "input": "목차 · 초안(md) · 서식 또는 분위기",
-                "engine": "tools/docs/convert.py",
-                "output": "pptx · PDF(LibreOffice가 있을 때)"
+                "input": "deck/build.py(디자인 단계의 Claude가 씀) · 서식",
+                "engine": "tools/docs/deck.py",
+                "output": "pptx · PDF · 장 그림 · 측정표"
               },
               "slots": {
-                "runner": "작업 docs_convert",
+                "runner": "작업 docs_deck",
                 "ioContract": "job.json → out/",
                 "policyHook": "bwrap 쓰기 자리: 작업 out/ · tmp/(나머지 읽기 전용), 키 · 토큰 · ~/.ssh 등 비밀 자리는 가림(조각 48)",
                 "workflows": "public_docs"

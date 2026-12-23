@@ -185,9 +185,16 @@ def paid(q) -> bool:
 
 
 def nested(q) -> bool:
-    """claude · agy를 띄우는 명령: 뒤에 옵션이 붙은 낱말(어느 자리든) · 명령 자리의 이름(셸에서는 옵션 없는 claude '글'도 -p처럼 돈다)"""
-    return bool(q.found & {"claude -", "agy -"}) or any(
-        name_of(w) in ("claude", "agy") for s in walked(q) for w in s.words[command_at(s.words):][:1])
+    """claude · agy를 띄우는 명령: 뒤에 옵션이 붙은 낱말(어느 자리든), 또는 명령 자리의 이름(셸에서는 옵션 없는 claude '글' ·
+    echo 글 | claude 도 묻고 끝나는 꼴로 돈다). 자리만 묻는 command -v claude는 뺀다"""
+    if q.found & {"claude -", "agy -"}:
+        return True
+    for words in (s.words for s in walked(q)):
+        i = command_at(words)
+        if i < len(words) and name_of(words[i]) in ("claude", "agy") and not (
+                "command" in words[:i] and {"-v", "-V"} & set(words[:i])):
+            return True
+    return False
 
 
 def is_env(name: str) -> bool:
@@ -906,11 +913,12 @@ class Policy:
     # 턴 설정 파일 ------------------------------------------------------------------
     def deny_rules(self) -> list:
         """고정 거부 목록(저장소 claude_settings.json). 규칙은 절대 경로 글자로 맞춰 보므로 적힌 저장소 자리(REPO)를 실제 자리로
-        바꾸고, AGENT_DASH_VAR로 옮긴 상태 폴더(토큰 · API 키)는 읽기 · 고치기 거부를 더한다"""
+        바꾸고, 목록에 없는 자리에 둔 상태 폴더(AGENT_DASH_VAR, 토큰 · API 키)는 읽기 · 고치기 · 셸 접근 거부를 더한다"""
         raw = loads(turns.SETTINGS.read_text(encoding="utf-8"))["permissions"]["deny"]
-        repo, var = ("//" + p.as_posix().lstrip("/") for p in (DASH.parent, self.run.parent))
-        moved = [] if self.run.parent.is_relative_to(DASH) else [f"Read({var}/**)", f"Edit({var}/**)"]
-        return [r.replace("/" + REPO, repo) for r in raw] + moved
+        repo, var = ("/" + p.as_posix().lstrip("/") for p in (DASH.parent, self.run.parent))
+        rules = [r.replace("/" + REPO, "/" + repo) for r in raw]
+        return rules if f"Read(/{var}/**)" in rules else [*rules, f"Read(/{var}/**)", f"Edit(/{var}/**)",
+                                                          f"Bash(*{var.lstrip('/')}*)"]
 
     def settings_file(self, token: str, key: Path | None = None) -> Path:
         """var/run/settings-<표지>.json = 저장소 claude_settings.json + 훅 항목(ASCII JSON). 못 쓰면 예외(claude를 띄우지 않음).

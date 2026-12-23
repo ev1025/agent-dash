@@ -177,7 +177,8 @@ CAUGHT = {
     "paid_api": ["python -c 'import anthropic'", "echo $OPENAI_API_KEY", "x https://api.anthropic.com/v1"],
     "nested_claude": ["claude -p hi", "~/.local/bin/claude --resume x", "echo q | claude -p",
                       # 옵션 없이도 셸에서는 묻고 끝나는 꼴로 돈다
-                      "claude '정리해 줘'", "timeout 600 claude hi", "echo q | claude", "claude < q.txt", "cd a && agy hi", "claude"],
+                      "claude '정리해 줘'", "timeout 600 claude hi", "echo q | claude", "claude < q.txt", "cd a && agy hi",
+                      "claude", "echo $(claude hi)", "bash -c 'claude hi'", "claude mcp add x"],
     # 조각 48: data1 ~ data4가 셸 쓰기의 대상 자리(리다이렉트 · 쓰기 명령 인자 · cd 뒤 상대 경로)
     "data_ro": ["echo x > /mnt/data1/a", "echo x >> /mnt/data4/log", "cp a /mnt/data2/b",
                 "ls | tee /mnt/data4/l.txt", "mkdir -p /mnt/data2/new", "sed -i s/a/b/ /mnt/data1/f",
@@ -240,7 +241,10 @@ SPARED = {
     "kill_pid": ["pkill x", "killall x", "cat skill.md", "timeout --kill-after=5 9 x"],
     "env_read": ["cat .env.example", "cat .env.sample", "cat .env.template", "cat .envrc", "env"],
     "paid_api": ["python x.py", "cat anthropic.md"],
-    "nested_claude": ["grep -r claude .", "cat ~/.claude/x", "cat claude_settings.json", "which claude", "ls claude"],
+    "nested_claude": ["grep -r claude .", "cat ~/.claude/x", "cat claude_settings.json", "which claude", "ls claude",
+                      "command -v claude", "cd claude && ls", "python claude/run.py", "./claude/run.sh", "vi claude.md",
+                      "grep claude a.txt | head", "git commit -m 'claude 규칙'", "echo claude", "ls  # claude hi",
+                      "cat > n.md <<'EOF'\nclaude hi\nEOF"],
     "data_ro": ["cp /mnt/data2/a ./", "ln -s /mnt/data2/m.pt ./m.pt", "cat /mnt/data1/a | head",
                 "setsid nohup python train.py --data /mnt/data2/ds.yaml > log.txt 2>&1 < /dev/null &",
                 "python x.py > /dev/null 2>&1", "dd if=/mnt/data1/a of=b", "grep -rn install /mnt/data2/README.md",
@@ -848,7 +852,7 @@ def test_rules_api(client, env):
     assert [r["id"] for r in body["rules"]] == ["git_push", "download", "kill_pid", "write_outside", "paid_api",
                                                 "env_read", "nested_claude", "skill_slash", "data_ro", "gpu_env"]
     assert all(r["on"] is True and r["changed_t"] is None and r["tools"] and r["why"] for r in body["rules"])
-    assert len(body["fixed"]) == 83 + 2 and "Bash(*sudo *)" in body["fixed"]  # 저장소 목록 83 + 저장소 밖에 둔 var 2
+    assert len(body["fixed"]) == 83 + 3 and "Bash(*sudo *)" in body["fixed"]  # 저장소 목록 83 + 저장소 밖에 둔 var 3
     assert client.get("/api/sessions").json()["gate"] == {"off": [], "last": None}
     for bad in ({"on": "false"}, {"on": 0}, {}, {"on": None}):
         assert client.post("/api/rules/git_push", json=bad, headers=ORIGIN).status_code == 422, bad
@@ -1308,11 +1312,14 @@ def test_agy_unclear_input_is_blocked(tmp_path):
 
 
 def test_deny_rules_follow_the_repo(tmp_path, monkeypatch):
-    """고정 거부는 절대 경로 글자로 맞춰 본다: 저장소를 다른 자리에 두거나 var를 옮겨도 토큰 · API 키 읽기와 상황판 고치기를 막는다"""
+    """고정 거부는 절대 경로 글자로 맞춰 본다: 저장소를 다른 자리에 두거나 var를 옮겨도(저장소 안 다른 이름 포함) 토큰 · API 키 읽기와
+    상황판 고치기를 막는다"""
     dash = tmp_path / "here" / "backend"
     monkeypatch.setattr(policy, "DASH", dash)
-    here, moved = ("//" + p.as_posix().lstrip("/") for p in (dash.parent, tmp_path / "var"))
-    for var, extra in ((dash / "var", []), (tmp_path / "var", [f"Read({moved}/**)", f"Edit({moved}/**)"])):
+    here = "//" + dash.parent.as_posix().lstrip("/")
+    for var in (dash / "var", tmp_path / "var", dash / "state"):
+        moved = var.as_posix().lstrip("/")
+        extra = [] if var == dash / "var" else [f"Read(//{moved}/**)", f"Edit(//{moved}/**)", f"Bash(*{moved}*)"]
         (var / "run").mkdir(parents=True)
         p = policy.Policy(var, [])
         p.addr = "unix:/x"
