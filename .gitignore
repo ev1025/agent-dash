@@ -1,0 +1,17 @@
+# 상황판 실행 자료(토큰 · 기록 · 소켓)
+dashboard/var/
+# 세션 작업 폴더
+work/
+# 흐름 프로젝트 작업 폴더(공공문서: 올린 자료에서 뽑은 글 · 목차 · 초안)
+projects/
+# 3D 엔진 외부 자료(Blender · 인체 모델, 서버에만 둔다)
+ext/
+# 기기 전용 파일(푸시 금지 목록 등)
+deploy/*.local.*
+CLAUDE.local.md
+.claude/settings.local.json
+# 파이썬
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/

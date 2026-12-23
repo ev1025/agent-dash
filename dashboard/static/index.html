@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>agent-dash</title>
+<link rel="stylesheet" href="/static/main.css">
+<link rel="stylesheet" href="/static/docs.css">
+<script src="/static/boot.js"></script>
+<script type="module" src="/static/main.js"></script>
+<script type="module" src="/static/jobs.js"></script>
+<script type="module" src="/static/runs.js"></script>
+<script type="module" src="/static/synth.js"></script>
+<script type="module" src="/static/docs.js"></script>
+<script type="module" src="/static/shell.js"></script>
+</head>
+<body>
+<!-- 그림 조각: 일부는 Feather(MIT) · Lucide(ISC)에서 옴, 목록과 라이선스는 THIRD_PARTY_NOTICES.md -->
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-tree" viewBox="0 0 24 24"><rect x="3" y="9" width="6" height="6" rx="1.5"/><rect x="15" y="3" width="6" height="6" rx="1.5"/><rect x="15" y="15" width="6" height="6" rx="1.5"/><path d="M9 12h3v-6h3M12 12v6h3"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="M21 16l-5-5-9 8"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3z"/></symbol>
+  <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12L4 7.5M12 12v9"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></symbol>
+  <symbol id="i-cog" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M12 4a5 5 0 0 0-5 5v3l-1.6 2.4a.6.6 0 0 0 .5.9h12.2a.6.6 0 0 0 .5-.9L17 12V9a5 5 0 0 0-5-5z"/><path d="M10 19a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-claude" viewBox="0 0 24 24"><path stroke-width="2.4" d="M14.5 12H22.5M14.2 13.3L18.5 15.8M13.3 14.2L17.3 21.1M12 14.5V19.5M10.8 14.2L6.8 21.1M9.8 13.3L5.5 15.8M9.5 12H1.5M9.8 10.8L5.5 8.3M10.8 9.8L6.8 2.9M12 9.5V4.5M13.3 9.8L17.3 2.9M14.2 10.8L18.5 8.3"/></symbol>
+  <symbol id="i-logo-claude" viewBox="0 0 24 24"><use href="#i-claude"/></symbol>
+  <symbol id="i-logo-agy" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M3.5 15.5C2 12.5 6 8 11.5 6.5S21.5 7 20.5 10.5 14.5 18 9 18.5 4 17 3.5 15.5z"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-6z"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5M8 4h8l-1 6 3 3v2H6v-2l3-3z"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 1 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.3L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1Z"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><path d="M3 6h18v3H3z"/><path d="M5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/><path d="M10 13h4"/></symbol>
+  <symbol id="i-prune" viewBox="0 0 24 24"><path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/></symbol>
+  <symbol id="i-tpl" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M10 9v11"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M2 10h20M6 15h4"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14"/><path d="M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+</svg>
+
+<div class="app">
+  <nav id="nav" aria-label="작업공간">
+    <div class="brand"><b>agent-dash</b><button type="button" class="btn icb ghost" id="nav-fold" aria-label="메뉴 접기" aria-pressed="false" title="메뉴 접기 · 펴기"><svg class="i"><use href="#i-back"/></svg></button></div>
+    <a class="nv a-home" href="#home" data-s="home"><span class="ic"><svg class="i"><use href="#i-home"/></svg></span><span class="t"><b>Overview</b></span></a>
+    <a class="nv a-arch" href="#arch" data-s="arch"><span class="ic"><svg class="i"><use href="#i-tree"/></svg></span><span class="t"><b>구조</b></span></a>
+    <a class="nv a-design" href="#design" data-s="design"><span class="ic"><svg class="i"><use href="#i-cube"/></svg></span><span class="t"><b>Design</b><span class="bdg" id="b-design" hidden></span></span></a>
+    <a class="nv a-docs" href="#docs" data-s="docs"><span class="ic"><svg class="i"><use href="#i-doc"/></svg></span><span class="t"><b>Docs</b><span class="bdg" id="b-docs" hidden></span></span></a>
+    <div class="navsep" role="separator"></div>
+    <a class="nv a-chat" href="#chat" data-s="chat"><span class="ic"><svg class="i"><use href="#i-chat"/></svg></span><span class="t"><b>Chat</b><span class="bdg" id="b-chat" hidden></span></span></a>
+    <a class="nv a-jobs" href="#jobs" data-s="jobs"><span class="ic"><svg class="i"><use href="#i-gear"/></svg></span><span class="t"><b>작업</b><span class="bdg" id="b-jobs" hidden></span></span></a>
+    <a class="nv a-rules" href="#rules" data-s="rules"><span class="ic"><svg class="i"><use href="#i-shield"/></svg></span><span class="t"><b>규칙</b><span class="bdg" id="b-rules" hidden></span></span></a>
+    <a class="nv a-log" href="#log" data-s="log"><span class="ic"><svg class="i"><use href="#i-list"/></svg></span><span class="t"><b>기록</b><span class="bdg" id="b-log" hidden></span></span></a>
+  </nav>
+
+  <div class="main">
+    <header>
+      <button type="button" class="btn icb ghost" id="menu-btn" aria-label="작업공간 목록 열기" aria-expanded="false" aria-controls="nav"><svg class="i"><use href="#i-menu"/></svg></button>
+      <button type="button" class="btn icb" id="back-btn" aria-label="이전 단계" title="이전 단계 (Esc)" hidden><svg class="i"><use href="#i-back"/></svg></button>
+      <div class="hl">
+        <div class="crumb" id="crumb"></div>
+        <nav class="tabs" id="head-tabs" aria-label="Design 탭" hidden><a href="#design/detect" data-t="detect">Yolo Detect</a></nav>
+      </div>
+      <nav class="steps" id="detect-steps" aria-label="Yolo Detect 단계" hidden><a href="#design/detect" data-step="start">목록</a><a href="#design/detect/pose" data-step="pose">자세</a><a href="#design/detect/cond" data-step="cond">조건</a><a href="#design/detect/judge" data-step="judge">판정</a></nav>
+      <div class="hr">
+      <div class="stat">
+        <label class="ffT" id="flow-toggle" hidden><input type="checkbox" id="flow-chk"><span><span class="pc">전체 </span>흐름<span class="pc">보기</span></span></label>
+        <button type="button" class="chip" id="limit-pill" aria-expanded="false" aria-controls="limit-pop"><span id="limit-rows"><em>한도 —</em></span><span id="limit-reset" hidden></span></button>
+        <button type="button" id="dot" class="dot" title="연결 상태: 누르면 바로 다시 연결" aria-label="연결 상태"></button>
+        <div id="limit-pop" role="dialog" aria-label="Claude 사용 한도" hidden></div>
+      </div>
+      <button type="button" class="btn icb" id="theme" aria-label="어두운 화면" aria-pressed="false" title="화면 색 바꾸기"><svg class="i moon"><use href="#i-moon"/></svg><svg class="i sun"><use href="#i-sun"/></svg></button>
+      <button type="button" class="btn icb" id="bell" aria-expanded="false" aria-controls="notif" aria-label="알림"><svg class="i"><use href="#i-bell"/></svg><span class="n" id="bell-n" hidden></span></button>
+      </div>
+    </header>
+    <p id="warn" role="alert" hidden></p>
+    <p id="dock-err" role="alert" hidden></p>
+
+    <main id="view" tabindex="-1">
+      <section id="scr-home" class="screen home" hidden>
+        <div id="home-kpis" class="kpis"></div>
+        <div class="hgrid">
+          <div class="box"><div class="bh"><h2>할 일</h2><span id="home-todo-n" class="cnt"></span></div><div id="home-todo" class="glist"></div></div>
+          <div class="box"><div class="bh"><h2>최근 작업</h2></div><div id="home-feed" class="hlist"></div></div>
+        </div>
+        <div class="sess"><div class="bh"><h2>최근 세션</h2><a class="btn pri sm" href="#chat"><svg class="i"><use href="#i-plus"/></svg><span>새 대화</span></a></div><div id="home-sessions"></div></div>
+      </section>
+
+      <section id="scr-arch" class="screen arch" hidden></section>
+
+      <section id="scr-design" class="screen" hidden>
+        <nav id="design-pick" aria-label="Design 항목" hidden><a href="#design/detect"><svg class="i"><use href="#i-target"/></svg><b>Yolo Detect</b></a><button type="button" disabled><svg class="i"><use href="#i-image"/></svg><b>Image</b></button><button type="button" disabled><svg class="i"><use href="#i-video"/></svg><b>Video</b></button></nav>
+        <section id="design-start" aria-labelledby="synth-used-h" hidden>
+          <div class="row"><h3 id="synth-used-h">자세 생성</h3><span id="synth-used-err" class="error" role="alert"></span><button type="button" class="btn sm" id="synth-pick">선택</button></div>
+          <div class="row" id="synth-lists" role="group" aria-label="자세 목록(Alt+←/→로 순서)"></div>
+          <div class="row" id="synth-groups" role="group" aria-label="분류" hidden></div>
+          <div class="row" id="synth-pickbar" hidden><span id="synth-pick-n" class="meta"></span><select id="synth-pick-to" aria-label="옮길 목록"></select><button type="button" class="btn sm pri" id="synth-pick-go">옮기기</button><button type="button" class="btn sm" id="synth-pick-x">취소</button></div>
+          <div class="useds">
+            <button type="button" id="synth-new"><svg class="i"><use href="#i-plus"/></svg><b>새로 만들기</b></button>
+            <div id="synth-used"></div>
+          </div>
+          <button type="button" class="btn sm" id="synth-more" hidden>더보기</button>
+        </section>
+        <section id="synth">
+          <p id="synth-err" class="error" role="alert" hidden></p>
+          <p id="synth-off" class="meta" hidden>3D 엔진 설정이 없습니다(config의 m3d_python · blender_exe · hbm_blend)</p>
+          <div id="synth-body">
+            <div id="synth-stage">
+              <div id="synth-looks" class="row" role="group" aria-label="왼쪽 그림" hidden></div>
+              <div id="synth-box"><canvas id="synth-canvas" width="1280" height="720" tabindex="0" aria-label="미리보기"></canvas></div>
+            </div>
+            <div id="synth-ctl" class="stack">
+              <div class="box pane d3only" id="synth-pane">
+                <section>
+                  <div class="row fill"><h3>배경</h3><span id="synth-bg-name" class="bgname"></span><button type="button" class="btn sm" id="synth-bg-open">배경 고르기</button></div>
+                  <div id="synth-g-place" class="stack"></div>
+                </section>
+                <div class="row" id="synth-mode" role="group" aria-label="보기"><button type="button" class="optc" id="synth-v-person">사람</button><button type="button" class="optc" id="synth-v-bg">배경</button></div>
+                <section>
+                  <div class="row"><h3>자세</h3><span class="sp"></span><span id="synth-saved" class="meta" role="status"></span></div>
+                  <div class="row" id="synth-meta"><input id="synth-name" maxlength="40" placeholder="자세 이름" aria-label="자세 이름"><select id="synth-group" aria-label="분류"></select></div>
+                  <div class="row" id="synth-posture" role="group" aria-label="자세"></div>
+                  <div class="row" id="synth-sub" role="group" aria-label="자세 세부" hidden></div>
+                  <div class="row" id="synth-way" role="group" aria-label="바닥에 닿는 쪽" hidden></div>
+                </section>
+                <section id="synth-limb">
+                  <div class="row"><h3>관절</h3><div class="row" id="synth-jpick"><select id="synth-joint" aria-label="관절"></select><div class="row" id="synth-side" role="group" aria-label="관절 쪽"></div></div><button type="button" class="btn icb" id="synth-reset" aria-label="관절 초기화" title="초기화"><svg class="i"><use href="#i-refresh"/></svg></button></div>
+                  <div id="synth-g-joint" class="stack"></div>
+                </section>
+                <form id="synth-edit">
+                  <h3>자연어로 고치기</h3>
+                  <div class="ask"><textarea id="synth-text" maxlength="500" rows="2" placeholder="예: 왼팔 5도 더" aria-label="자연어로 고치기"></textarea><button type="submit" class="btn sm" id="synth-fix">고치기</button></div>
+                  <p id="synth-note" class="meta"></p>
+                </form>
+                <p id="synth-state" class="meta"></p>
+                <div class="row fill pfoot"><button type="button" class="btn icb" id="synth-undo" aria-label="되돌리기" title="되돌리기 (Ctrl+Z)" disabled><svg class="i"><use href="#i-undo"/></svg></button><button type="button" class="btn pri" id="synth-go" disabled>다음: 조건</button></div>
+              </div>
+              <div id="synth-card" hidden>
+                <div class="box pane cond-pane">
+                  <section aria-label="몸 방향">
+                    <div class="opts"><div class="row"><span class="rt">몸 방향</span><input id="synth-head-new" inputmode="numeric" maxlength="4" placeholder="각도 추가" autocomplete="off" aria-label="각도 추가"><button type="button" class="btn icb" id="synth-heads-reset" aria-label="몸 방향 초기화" title="초기화"><svg class="i"><use href="#i-refresh"/></svg></button></div></div>
+                    <div id="synth-dial">
+                      <canvas id="synth-ring" aria-hidden="true"></canvas>
+                      <div id="synth-heads" role="group" aria-label="고른 각도"></div>
+                      <span id="synth-ghost" hidden></span>
+                    </div>
+                    <div class="opts" id="synth-samples" hidden><div class="row"><span class="rt">샘플</span><select id="synth-s1" aria-label="샘플 1 몸 방향"></select><select id="synth-s2" aria-label="샘플 2 몸 방향"></select></div></div>
+                  </section>
+                  <section aria-label="생성 조건"><div class="opts" id="synth-cond" hidden></div></section>
+                  <section class="grow" aria-label="프롬프트"><div class="opts"><div class="row"><label class="rt" for="synth-prompt">프롬프트</label><textarea id="synth-prompt" maxlength="2000" rows="3" placeholder="예: a person in a blue jacket and gray pants"></textarea></div></div></section>
+                  <div class="pfoot stack">
+                    <div class="row"><a class="btn" href="#design/detect/pose">이전: 자세</a><span class="sp"></span><button type="button" class="btn pri" id="synth-start" disabled>샘플 2장 만들기</button></div>
+                    <progress id="synth-bar" aria-label="묶음 진행" max="1" value="0" hidden></progress>
+                    <p id="synth-batch-msg" class="meta"></p>
+                  </div>
+                </div>
+                <div id="synth-sheet-box"><canvas id="synth-sheet" hidden aria-label="확인 시트: 누르면 2배"></canvas></div>
+              </div>
+              <p class="cond-none muted">자세에서 미리보기가 끝나면 조건을 고릅니다 · <a href="#design/detect/pose">자세로</a></p>
+            </div>
+          </div>
+          <dialog id="synth-bg-dlg" aria-labelledby="synth-bg-h">
+            <div class="row">
+              <h3 id="synth-bg-h">배경 고르기</h3>
+              <span id="synth-bg-size" class="meta"></span>
+              <span class="sp"></span>
+              <form method="dialog"><button type="submit" class="btn sm">닫기</button></form>
+            </div>
+            <div class="row" id="synth-folders" role="group" aria-label="폴더"></div>
+            <div id="synth-bgs" class="bgs" role="group" aria-label="배경"></div>
+            <div class="row">
+              <label class="btn sm up">파일 올리기<input type="file" id="synth-up" multiple accept=".png,.jpg,.jpeg,.webp" aria-label="파일 올리기"></label>
+              <label class="btn sm up">폴더 올리기<input type="file" id="synth-updir" webkitdirectory multiple aria-label="폴더 올리기"></label>
+              <span id="synth-up-msg" class="meta"></span>
+            </div>
+          </dialog>
+          <dialog id="synth-heads-dlg" aria-labelledby="synth-heads-q">
+            <h3 id="synth-heads-q">추가하거나 고친 각도를 지우고 기본으로 초기화할까요?</h3>
+            <form method="dialog" class="row"><span class="sp"></span><button type="submit" class="btn" value="">취소</button><button type="submit" class="btn pri" value="ok">초기화</button></form>
+          </dialog>
+        </section>
+        <section id="design-2d" class="stack" hidden>
+          <div class="row" id="gen-top" hidden>
+            <div class="row" id="gen-filter" role="group" aria-label="거르기"><button type="button" class="optc" id="gen-wait">판정 대기</button><button type="button" class="optc" id="gen-end">완료</button><button type="button" class="optc" id="gen-quit">취소</button></div>
+          </div>
+          <p id="gen-none" class="muted" hidden>실행 없음 · <a href="#design/detect/pose">자세부터</a></p>
+          <div class="gen-cols" id="gen-cols">
+            <div id="gen-view" class="box stack" hidden>
+              <p id="gen-err" class="error" role="alert" hidden></p>
+              <div class="row"><p id="gen-msg" class="meta"></p><span class="sp"></span><button type="button" class="btn sm pri" id="gen-continue" hidden>이어 하기</button><button type="button" class="btn sm bad" id="gen-cancel" hidden>취소</button></div>
+              <progress id="gen-bar" aria-label="생성 진행" max="1" value="0" hidden></progress>
+              <div class="gen-main">
+                <div id="gen-look" class="look" hidden>
+                  <div class="big"><canvas id="gen-big"></canvas><span id="gen-label"></span></div>
+                  <div class="row" id="gen-tools">
+                    <button type="button" class="btn sm" id="gen-box-undo" title="고친 상자를 자동 상자로" hidden>상자 되돌리기</button>
+                    <span class="sp"></span>
+                    <span class="pager" role="group" aria-label="장 번호"><input id="gen-pos" inputmode="numeric" autocomplete="off" aria-label="장 번호" title="번호를 넣고 Enter · ←/→ 이전 · 다음"><span id="gen-total" class="meta"></span></span>
+                    <button type="button" class="optc" id="gen-zoom" aria-pressed="true" aria-keyshortcuts="Z" title="사람 쪽 확대 (Z) · 그림 위 휠: 확대 · 축소 · 끌기: 옮기기 · 두 번 누르기: 처음 크기">확대</button>
+                    <button type="button" class="btn" id="gen-zip" hidden>승인 장 받기</button>
+                  </div>
+                </div>
+                <div class="gen-right">
+                  <div id="gen-judge" class="stack" hidden>
+                    <div class="row"><p id="gen-why" class="meta"></p><span class="sp"></span><button type="button" class="btn icb" id="gen-rl-edit" aria-label="거부 사유 고치기" title="거부 사유 고치기"><svg class="i"><use href="#i-pencil"/></svg></button></div>
+                    <div id="gen-reasons" role="group" aria-label="거부 사유"></div>
+                    <input id="gen-new-reason" maxlength="40" placeholder="기타 사유" aria-label="기타 사유" title="사유를 넣고 Enter" autocomplete="off">
+                    <button type="button" class="btn pri" id="gen-ok" title="승인 (A)" aria-keyshortcuts="A">승인</button>
+                    <button type="button" class="btn pri" id="gen-more">만들기</button>
+                    <button type="button" class="btn pri" id="gen-save" title="보내지 못한 판정을 다시 보냄" hidden>판정 다시 보내기</button>
+                  </div>
+                  <div class="box gen-list" title="[ · ] 앞 · 뒤 실행">
+                    <div id="gen-runs" class="plist" role="group" aria-label="실행 목록"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div id="gen-miss" class="box stack" hidden>
+              <div class="row"><select id="gen-miss-posture" aria-label="자세"></select></div>
+              <div class="miss-cols">
+                <div class="stack">
+                  <div id="gen-miss-rank" class="plist" role="group" aria-label="안 쓴 이유"></div>
+                  <p id="gen-miss-sum" class="meta"></p>
+                </div>
+                <div class="stack miss-pane">
+                  <h3 id="gen-miss-head"></h3>
+                  <div id="gen-miss-cond" class="opts" role="group" aria-label="몰린 조건"></div>
+                  <p id="gen-miss-evh" class="meta"></p>
+                  <div id="gen-miss-ev" role="group" aria-label="근거 장"></div>
+                  <div class="big"><canvas id="gen-miss-big" hidden></canvas><span id="gen-miss-at"></span></div>
+                </div>
+              </div>
+              <div id="gen-advise-box" class="stack">
+                <div class="row">
+                  <button type="button" class="btn" id="gen-advise" hidden>수정안 만들기</button>
+                  <span id="gen-advise-msg" class="meta" role="status"></span>
+                  <span class="sp"></span>
+                  <a class="btn" id="gen-to-cond" href="#design/detect/cond" hidden>조건으로</a>
+                </div>
+                <div id="gen-advice" class="stack" role="group" aria-label="수정안"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+        <dialog id="gen-get" aria-labelledby="gen-get-h">
+          <h3 id="gen-get-h">승인 장 받기</h3>
+          <div class="opts"><div class="row"><label class="rt" for="gen-get-name">이름</label><input id="gen-get-name" maxlength="60" autocomplete="off" spellcheck="false"></div></div>
+          <p id="gen-get-path" class="meta"></p>
+          <p id="gen-get-err" class="error" role="alert" hidden></p>
+          <div class="row"><a id="gen-get-dl" download hidden></a><span class="sp"></span><button type="button" class="btn" id="gen-get-close">닫기</button><button type="button" class="btn pri" id="gen-get-go">받기</button></div>
+        </dialog>
+        <dialog id="gen-rl-dlg" aria-labelledby="gen-rl-h">
+          <h3 id="gen-rl-h">거부 사유</h3>
+          <div id="gen-rl" class="stack" role="list" aria-label="거부 사유 목록" title="끌거나 Alt+↑/↓로 차례"></div>
+          <div class="row fill"><input id="gen-rl-new" maxlength="40" placeholder="사유 추가" aria-label="사유 추가" title="사유를 넣고 Enter" autocomplete="off"><button type="button" class="btn icb" id="gen-rl-add" aria-label="추가" title="추가"><svg class="i"><use href="#i-plus"/></svg></button></div>
+          <p id="gen-rl-err" class="error" role="alert" hidden></p>
+          <div class="row"><span class="sp"></span><button type="button" class="btn" id="gen-rl-close">취소</button><button type="button" class="btn pri" id="gen-rl-save">저장</button></div>
+        </dialog>
+        <dialog id="synth-leave" aria-labelledby="synth-leave-q">
+          <h3 id="synth-leave-q">작업하던 자세를 저장할까요?</h3>
+          <p id="synth-leave-err" class="error" role="alert" hidden></p>
+          <form method="dialog" class="row"><span class="sp"></span><button type="submit" class="btn" value="">취소</button><button type="submit" class="btn" value="drop">저장 안 함</button><button type="submit" class="btn pri" value="save">저장</button></form>
+        </dialog>
+      </section>
+
+      <section id="scr-docs" class="screen docs" hidden>
+        <!-- 조각 49: 왼쪽 목록은 늘 보이고, 오른쪽이 #docs · #docs/new 작성창 / #docs/<실행 id> 그 작업(data-page는 runs.js).
+             좁은 창은 #docs가 목록 화면이고 [목록]으로 돌아온다(조각 58) -->
+        <aside id="flows" class="dlist" aria-label="작업 목록">
+          <div class="lnews">
+            <a class="btn lnew" href="#docs/new" id="docs-new"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>새로 만들기</a>
+            <button type="button" class="btn icb" id="docs-tpl" aria-label="서식" title="서식"><svg class="i" aria-hidden="true"><use href="#i-tpl"/></svg></button>
+          </div>
+          <p id="flows-err" class="error" role="alert" hidden></p>
+          <p id="flows-note" class="meta" hidden></p>
+          <!-- 작성 중: 작성창을 떠날 때 남긴 것, 누르면 작성창에 채움(docs.js) -->
+          <p id="drafts-err" class="error" role="alert" hidden></p>
+          <div id="doc-drafts" class="rlist" role="group" aria-label="작성 중" hidden></div>
+          <div id="run-list" class="rlist" role="group" aria-label="작업"></div>
+        </aside>
+        <div class="dwork">
+          <form id="docs-form" class="cmp" aria-label="새 요청">
+            <div class="cmp-name"><input id="doc-name" maxlength="80" autocomplete="off" aria-label="프로젝트 제목" placeholder="프로젝트 제목"><a class="btn golist" href="#docs"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg>목록</a></div>
+            <!-- 고를 것은 위, 요청은 아래(조각 91): 목적 · 형태 · 장 수 · 과금 -> 표지 -> 올린 파일 · 요청 -> [자료] · [실행].
+                 RFP는 고르지 않음: 자료에 있으면 따른다(doc_common_rules.md) -->
+            <div class="tools">
+              <span class="cond"><span class="ct">목적</span><span class="seg" id="dc-purpose" role="group" aria-label="목적"><button type="button" data-v="일반">일반</button><button type="button" data-v="국책과제">국책과제</button><button type="button" data-v="브리핑">브리핑</button><button type="button" data-v="제안서">제안서</button></span></span>
+              <div class="seg" id="dc-format" role="group" aria-label="문서 형태"><button type="button" data-v="ppt">PPT</button><button type="button" data-v="doc">DOCX</button></div>
+              <div class="pgs" role="group" aria-label="분량"><label class="pg"><span id="doc-unit">쪽 수</span><input type="text" id="docs-pages" maxlength="3" inputmode="numeric" autocomplete="off"></label></div>
+              <select id="docs-tpl-pick" class="bill" aria-label="서식" hidden></select>
+              <select id="docs-bill" class="bill" aria-label="과금"><option value="sub">구독</option><option value="key1">API 키 1</option><option value="key2">API 키 2</option></select>
+            </div>
+            <!-- 표지 · 문서 머리에 넣을 것(조각 70 · 105): 로고는 서버에 로고 파일이 있을 때만 -->
+            <div id="doc-cover" class="cover-row">
+              <input type="text" id="doc-team" maxlength="40" autocomplete="off" aria-label="팀" placeholder="팀">
+              <input type="text" id="doc-author" maxlength="40" autocomplete="off" aria-label="작성자" placeholder="작성자">
+              <label class="sw-l" id="doc-logo-row" hidden>로고<input type="checkbox" role="switch" class="sw" id="doc-logo"></label>
+            </div>
+            <ul id="doc-files" class="files" aria-label="올린 파일"></ul>
+            <div id="doc-marks" class="marks" role="alert" hidden>
+              <div class="mk-h"><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg><b id="doc-mark-file"></b><span>표지 낱말이 있습니다. 대외비 문서면 올리지 마세요</span><span class="sp"></span><button type="button" class="btn sm" id="doc-confirm">표지 아님, 올리기</button><button type="button" class="x" id="doc-mark-x" aria-label="빼기"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+              <ul id="doc-mark-list" class="mk-l"></ul>
+            </div>
+            <div class="say">
+              <textarea id="docs-req" rows="2" maxlength="4000" aria-label="요청" placeholder="요청"></textarea>
+              <button type="button" class="tb" id="doc-up"><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg>자료</button>
+              <input type="file" id="doc-file" aria-label="올릴 파일" multiple hidden>
+              <button type="submit" class="btn pri send" id="docs-start">실행<svg class="i" aria-hidden="true"><use href="#i-send"/></svg></button>
+            </div>
+            <!-- 안내 · 오류 줄은 요청 줄 아래 따로(입력 칸 바로 위 같은 색이면 입력 글로 보임) -->
+            <p id="docs-err" class="cnote error" role="alert" hidden></p>
+            <p id="docs-start-err" class="cnote error" role="alert" hidden></p>
+          </form>
+          <section id="run-view" class="rv" aria-labelledby="run-name" hidden>
+            <div class="rtop">
+              <h2 id="run-name"></h2><span id="run-tags" class="rtags"></span><a class="btn golist" href="#docs"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg>목록</a><span class="sp"></span><span id="doc-state" class="est" role="status"></span>
+              <select id="doc-ver" class="ver" aria-label="버전" hidden></select>
+              <div id="doc-dl" class="row" role="group" aria-label="받기" hidden></div>
+              <button type="button" class="btn icb ghost" id="run-delete" aria-label="프로젝트 삭제" title="프로젝트 삭제" hidden><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg></button>
+            </div>
+            <ol id="run-steps" class="dtabs" aria-label="단계"></ol>
+            <div class="rbar">
+              <p id="doc-wait" class="dwait" hidden></p>
+              <p id="run-head" class="rinfo"></p>
+              <button type="button" class="btn pri" id="run-continue" hidden><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg>이어 하기</button>
+              <button type="button" class="btn stop" id="run-cancel" hidden><svg class="i" aria-hidden="true"><use href="#i-stop"/></svg><span id="run-cancel-t">작업 취소</span></button>
+            </div>
+            <p id="doc-edit-err" class="error" role="alert" hidden></p>
+            <!-- 고른 단계의 칸(docs.js): 요약 = 절마다 카드(보이는 모양 그대로 고침) · 초안 = 큰 장(그 자리에서 고침) + 장 줄 · 디자인 = 큰 장 그림 + 장 줄 -->
+            <div id="doc-sum" class="dsum" hidden></div>
+            <div id="doc-draft" class="ddraft" hidden>
+              <div class="stage">
+                <div id="draft-wire" class="frame"></div>
+                <span class="no" id="draft-no"></span>
+              </div>
+              <ol id="draft-strip" class="strip" aria-label="장 목록"></ol>
+            </div>
+            <div id="doc-design" class="ddes" hidden>
+              <div class="stage">
+                <div class="frame"><img id="doc-big-img" alt=""><div id="doc-txt"></div></div>
+                <span class="no" id="doc-no"></span>
+              </div>
+              <ol id="doc-pages" class="strip" aria-label="장 목록"></ol>
+            </div>
+            <!-- 요청 사항 줄은 미리보기 · 장 목록 아래(조각 100) -->
+            <div id="run-ask" class="approve" hidden>
+              <div id="run-ask-warn" class="awarn" role="alert" hidden></div>
+              <div id="run-ask-files" class="afiles"></div>
+              <pre id="run-ask-body"></pre>
+              <!-- Claude의 추가 요청에 답하는 칸(docs.js askTop). 답 -> 그 밖의 요청 -> [수정 요청] 차례 -->
+              <div id="doc-asks" class="asktop" hidden></div>
+              <!-- 다시 요청 입력칸 + 승인 -->
+              <div class="ans">
+                <b id="run-gate" class="lab"></b>
+                <div class="askbox"><textarea id="run-feedback" maxlength="2000" rows="1" placeholder="고칠 점" aria-label="고칠 점"></textarea><button type="button" class="btn sm" id="run-reject">다시 요청</button></div>
+                <button type="button" class="btn pri" id="run-approve">승인</button>
+              </div>
+            </div>
+            <details class="log rlog"><summary><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg>진행 기록</summary><div id="run-log" class="jlog"></div></details>
+          </section>
+        </div>
+        <!-- 서식 보관함(조각 91) -->
+        <dialog id="tpl-dlg" class="tpls" aria-labelledby="tpl-h">
+          <h3 id="tpl-h">서식</h3>
+          <ul id="tpl-list" aria-label="넣어 둔 서식"></ul>
+          <p id="tpl-err" class="error" role="alert" hidden></p>
+          <input type="file" id="tpl-file" aria-label="넣을 서식" multiple hidden>
+          <div class="row"><span class="sp"></span><button type="button" class="btn" id="tpl-close">닫기</button><button type="button" class="btn pri" id="tpl-add"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>서식 넣기</button></div>
+        </dialog>
+      </section>
+
+      <section id="chat" class="screen chat" hidden>
+        <div class="slist">
+          <a class="btn sm snew" href="#chat"><svg class="i"><use href="#i-plus"/></svg><span>새 세션</span></a>
+          <div id="slist" class="todo"></div>
+        </div>
+        <div class="cmain">
+          <div id="chat-panes" class="cpanes">
+            <div id="pane-main" class="cpane" data-pane="main">
+              <nav id="chat-tabs" class="ctabs" aria-label="열린 세션 탭"></nav>
+              <div id="head" class="chead">
+                <select id="sessions" aria-label="세션"></select>
+                <strong id="title"></strong>
+                <span class="cmeta"><span id="info"></span> <span id="turn"></span></span>
+                <span class="sp"></span>
+                <button type="button" id="head-more" class="btn icb ghost head-more" aria-label="세션 설정" title="세션 설정" aria-expanded="false"><svg class="i"><use href="#i-more"/></svg></button>
+              </div>
+              <div id="chat-stage" class="cstage is-empty">
+                <div id="chat-empty" class="cempty">
+                  <strong id="empty-title">무엇을 도와드릴까요?</strong>
+                  <p id="empty-sub" class="meta">탭이나 세션을 창 가장자리로 끌어다 놓으면 자유롭게 분할할 수 있습니다</p>
+                </div>
+                <div id="log" role="log" aria-live="polite"></div>
+                <button type="button" class="btn sm" id="newer" hidden><svg class="i"><use href="#i-chev"/></svg>새 내용</button>
+                <div id="dock">
+                  <div class="cwrap">
+                    <div id="slash" hidden></div>
+                    <form id="composer" class="cbox">
+                      <div id="attach-list" class="att-list" hidden></div>
+                      <input type="file" id="attach-input" multiple accept=".png,.jpg,.jpeg,.webp,.gif,.pdf,.txt,.md,.csv,.json,.yaml,.yml,.xml,.log,.py,.js,.ts,.html,.css,.docx,.pptx,.xlsx,.zip" hidden>
+                      <textarea id="text" rows="1" placeholder="Claude에 요청" aria-label="메시지"></textarea>
+                      <div id="chat-bar" class="cbar">
+                        <select id="ctl-engine" class="sr-sel" aria-label="에이전트" hidden>
+                          <option value="claude">Claude</option>
+                          <option value="agy">Antigravity</option>
+                        </select>
+                        <select id="ctl-model" class="sr-sel" aria-label="모델" hidden></select>
+                        <select id="ctl-effort" class="sr-sel" aria-label="노력 수준" hidden>
+                          <option value="low">낮음 (low)</option>
+                          <option value="medium" selected>중간 (medium)</option>
+                          <option value="high">높음 (high)</option>
+                          <option value="xhigh">엑스트라 (xhigh)</option>
+                          <option value="max">최대 (max)</option>
+                        </select>
+                        <select id="ctl-mode" class="sr-sel" aria-label="권한 모드" hidden>
+                          <option value="auto">auto</option>
+                          <option value="acceptEdits">acceptEdits</option>
+                          <option value="accept-edits">accept-edits</option>
+                          <option value="plan">plan</option>
+                        </select>
+                        <select id="ctl-dir" class="sr-sel" aria-label="작업 폴더" hidden></select>
+                        <div class="mwrap">
+                          <button type="button" class="mpill plus-btn" id="plus-btn" aria-haspopup="menu" aria-expanded="false" aria-label="추가 작업" title="파일 첨부 · 명령"><svg class="i"><use href="#i-plus"/></svg></button>
+                          <div class="mpop mpop-plus" id="pop-plus" role="menu" hidden>
+                            <button type="button" class="mopt" id="attach-btn"><svg class="i"><use href="#i-clip"/></svg><span>파일 또는 사진 추가</span><span class="mhint">Ctrl+U</span></button>
+                            <button type="button" class="mopt" id="slash-btn"><span class="mono mslash">/</span><span>슬래시 명령어</span></button>
+                            <div id="pop-dir-sec" hidden>
+                              <div class="msep"></div>
+                              <div class="mhead">작업 폴더</div>
+                              <div id="pop-dir-list" class="mgrp"></div>
+                            </div>
+                          </div>
+                        </div>
+                        <div class="mwrap">
+                          <button type="button" class="mpill model-pill" id="pill-model" aria-haspopup="menu" aria-expanded="false"></button>
+                          <div class="mpop mpop-model" id="pop-model" role="menu" hidden>
+                            <div class="mtop">
+                              <div class="mseg" id="pop-eng-seg">
+                                <button type="button" class="mseg-b" data-eng="claude">Claude</button>
+                                <button type="button" class="mseg-b" data-eng="agy">Antigravity</button>
+                              </div>
+                              <button type="button" class="mref-btn" id="pop-refresh" aria-label="모델 목록 갱신" title="모델 목록 갱신"><svg class="i"><use href="#i-refresh"/></svg></button>
+                            </div>
+                            <div id="pop-model-list" class="mgrp"></div>
+                            <div id="pop-effort-sec">
+                              <div class="msep"></div>
+                              <div class="mhead" id="pop-effort-head">노력 수준</div>
+                              <div id="pop-effort-seg" class="meff"></div>
+                            </div>
+                            <div class="msep"></div>
+                            <div class="mhead" id="pop-mode-head">권한 모드</div>
+                            <div class="mseg mseg-3" id="pop-mode-seg"></div>
+                          </div>
+                        </div>
+                        <span id="mode-badge" class="mode-tag" hidden>plan</span>
+                        <span class="sp"></span>
+                        <button type="submit" class="btn csend" id="send" aria-label="보내기" title="보내기 (Ctrl+Enter)"><svg class="i"><use href="#i-send"/></svg></button>
+                        <button type="button" class="btn bad sm" id="stop" hidden>중지</button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div id="drop-preview" class="dprev" hidden aria-hidden="true"><span id="drop-preview-lbl"></span></div>
+          </div>
+        </div>
+        <div id="drag-ghost" class="dghost" hidden aria-hidden="true"></div>
+        <div id="settings" class="popbox stack" hidden>
+          <div id="sact-row" class="sact-row" role="group" aria-label="빠른 작업">
+            <button type="button" class="sact-btn" id="ren-act" aria-label="이름 변경" title="이름 변경"><svg class="i"><use href="#i-pencil"/></svg></button>
+            <button type="button" class="sact-btn" id="pin-act" aria-label="즐겨찾기" title="즐겨찾기"><svg class="i"><use href="#i-star"/></svg></button>
+            <button type="button" class="sact-btn" id="archive" aria-label="보관" title="보관"><svg class="i"><use href="#i-archive"/></svg></button>
+            <button type="button" class="sact-btn bad" id="del-act" aria-label="세션 삭제" title="세션 삭제" hidden><svg class="i"><use href="#i-trash"/></svg></button>
+          </div>
+          <div id="settings-sep" class="msep"></div>
+          <button type="button" class="smenu-item" id="prune-open"><svg class="i"><use href="#i-prune"/></svg><span>가지치기</span><span id="prune-tag" class="stag" hidden>적용됨</span></button>
+          <button type="button" class="smenu-item" id="bill-open"><svg class="i"><use href="#i-card"/></svg><span>과금 변경</span><span id="bill-tag" class="stag">구독</span></button>
+        </div>
+        <div id="act-modal" class="amodal-bg" hidden>
+          <div class="amodal" role="dialog" aria-modal="true" aria-labelledby="amodal-title">
+            <h3 id="amodal-title"></h3>
+            <div id="amodal-list" class="amodal-list"></div>
+            <div id="amodal-bill" class="amodal-bill" hidden></div>
+            <div class="amodal-foot">
+              <button type="button" class="btn" id="amodal-cancel">닫기</button>
+              <button type="button" class="btn pri" id="amodal-ok">확인</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="scr-jobs" class="screen" hidden>
+        <details id="jobs" class="panel">
+          <summary>작업</summary>
+          <p id="jobs-err" class="error" role="alert" hidden></p>
+          <div class="gen-cols jobs-cols">
+            <div class="stack gen-side">
+              <div class="row wrap jtop">
+                <div class="row" id="jobs-filter" role="group" aria-label="상태 거르기">
+                  <button type="button" class="optc" data-f="all" aria-pressed="true">전체</button>
+                  <button type="button" class="optc" data-f="active" aria-pressed="false">실행 중</button>
+                  <button type="button" class="optc" data-f="fail" aria-pressed="false">실패 · 중단</button>
+                </div>
+                <span id="jobs-stat-box" class="chip bad" hidden></span>
+              </div>
+              <div class="box gen-list">
+                <p id="job-none" class="muted" hidden>작업 없음</p>
+                <div id="job-list" class="plist" role="group" aria-label="작업 목록"></div>
+              </div>
+            </div>
+            <div class="stack jobs-main">
+              <div id="job-empty" class="box muted">선택된 작업 없음</div>
+              <div id="job-view" class="box stack" hidden>
+                <div class="row">
+                  <span id="job-pill" class="pill"></span>
+                  <strong id="job-title" class="jhead"></strong>
+                  <span class="sp"></span>
+                  <button type="button" class="btn sm bad" id="job-cancel" hidden>취소</button>
+                </div>
+                <p id="job-head" class="meta"></p>
+                <progress id="job-bar" max="1" hidden></progress>
+                <p id="job-msg"></p>
+                <div id="job-files-box" class="stack" hidden>
+                  <h3>결과 파일 <small id="job-files-sum"></small></h3>
+                  <div id="job-files"></div>
+                </div>
+                <div id="job-log" class="jlog"></div>
+              </div>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <section id="scr-rules" class="screen rules" hidden>
+        <details id="rules" class="panel">
+          <summary>규칙 · 기록</summary>
+          <div class="box part-rules">
+            <div id="flow-rules"></div>
+            <div id="rule-list" class="rl"></div>
+          </div>
+          <div class="box part-log">
+            <div class="row" id="ev-filter" role="group" aria-label="기록 거르기">
+              <button type="button" class="optc" data-d="problem" aria-pressed="true">문제만</button>
+              <button type="button" class="optc" data-d="deny" aria-pressed="false">막힘</button>
+              <button type="button" class="optc" data-d="" aria-pressed="false">전체</button>
+            </div>
+            <div id="ev-list"></div>
+          </div>
+        </details>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div id="scrim" hidden></div>
+<aside id="notif" aria-label="알림 · 확인할 일" tabindex="-1">
+  <div class="nh">
+    <b>알림</b><span class="sp"></span>
+    <button type="button" class="btn sm" id="notif-read">모두 읽음</button>
+    <button type="button" class="btn icb ghost" id="notif-close" aria-label="알림 닫기"><svg class="i"><use href="#i-x"/></svg></button>
+  </div>
+  <div class="ntabs" id="notif-tabs" role="group" aria-label="알림 종류"></div>
+  <div class="nb" id="notif-list"></div>
+</aside>
+<dialog id="ask" class="dlg-q" aria-labelledby="ask-title" aria-describedby="ask-body">
+  <h3 id="ask-title"></h3>
+  <p id="ask-body"></p>
+  <form method="dialog" class="row"><span class="sp"></span><button type="submit" class="btn" value="" id="ask-no">취소</button><button type="submit" class="btn pri" value="ok" id="ask-ok">확인</button></form>
+</dialog>
+<dialog id="file-view" class="fview" aria-labelledby="file-view-name">
+  <div id="file-view-body" class="fbody"></div>
+  <div class="fbar">
+    <button type="button" class="btn sm" id="file-view-prev" aria-label="이전 파일"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button>
+    <span id="file-view-no" class="fno"></span>
+    <button type="button" class="btn sm" id="file-view-next" aria-label="다음 파일"><svg class="i flip" aria-hidden="true"><use href="#i-back"/></svg></button>
+    <span id="file-view-name" class="fname"></span>
+    <span id="file-view-get"></span>
+    <button type="button" class="btn sm" id="file-view-x" aria-label="닫기"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+  </div>
+</dialog>
+</body>
+</html>

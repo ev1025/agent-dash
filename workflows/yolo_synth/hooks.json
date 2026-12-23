@@ -1,0 +1,4 @@
+[{"id": "synth_protect", "name": "합성: 원본 데이터 지우기 · 덮어쓰기 막기",
+  "tools": ["Bash", "Write", "Edit", "NotebookEdit"], "check": "protect",
+  "paths": ["/mnt/data0/legacy_gen"],
+  "why": "원본 데이터셋 · 기존 생성 코드 · 관절 틀은 읽기만 합니다"}]

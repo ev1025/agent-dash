@@ -1,0 +1,8 @@
+[
+  {"id": "docs_only", "name": "공공문서: 정한 도구 · 파일만", "tools": ["*"], "check": "only",
+   "allow": {"Read": ["text/*.txt", "summary.md", "toc.md", "draft/[0-9][0-9]_*.md", "check/*.json", "deck/build.py", "deck/deck_kit.py", "deck/report.json",
+                      "deck/template.json", "deck/text.md", "deck/grid/g-*.png", "deck/pages/p-*.png"],
+             "Write": ["summary.md", "toc.md", "draft/[0-9][0-9]_*.md", "deck/build.py"],
+             "Edit": ["summary.md", "toc.md", "draft/[0-9][0-9]_*.md", "deck/build.py"]},
+   "why": "공공문서 흐름은 서버가 뽑은 글 · 요약 · 목차 · 초안 · 검사 결과 · 만든 장만 읽고 요약 · 목차 · 초안 · 디자인 코드만 씁니다(대외비 관문)"}
+]

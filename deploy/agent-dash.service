@@ -1,0 +1,19 @@
+# 사용자 서비스. ~/.config/systemd/user/ 에 복사해 쓴다(절차는 docs/usage.md)
+[Unit]
+Description=agent-dash 상황판
+
+[Service]
+# 저장소를 다른 자리에 두면 아래 두 줄의 경로를 맞춘다. 접근 기록은 끈다(주소에 실린 자료 글이 저널에 남지 않게)
+WorkingDirectory=/mnt/data0/agent-dash/dashboard
+ExecStart=/mnt/data0/agent-dash/dashboard/.venv/bin/uvicorn app:create_app --factory --uds /mnt/data0/agent-dash/dashboard/var/run/dash.sock --timeout-graceful-shutdown 3 --no-access-log
+# 세션 명령이 쓰는 PATH(uv · claude가 있는 ~/.local/bin 포함)
+Environment=PATH=%h/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=PYTHONUNBUFFERED=1
+# 서비스를 멈춰도 세션이 띄운 장기 작업(학습 등)은 살려 둔다(조각 0의 11번)
+KillMode=process
+UMask=0077
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

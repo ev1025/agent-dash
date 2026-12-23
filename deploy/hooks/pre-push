@@ -1,0 +1,9 @@
+#!/bin/sh
+# 푸시 전 검사 훅. 설치: 이 파일을 공용 .git/hooks/pre-push로 복사한다(docs/usage.md '푸시 전 검사')
+# git이 푸시하는 worktree의 뿌리에서 부르므로 그 worktree의 검사기를 쓴다. 못 돌면 0이 아니라 푸시가 멈춘다
+grep -q -- --pre-push deploy/check_push.py 2>/dev/null || {
+    echo "pre-push: 이 worktree의 deploy/check_push.py가 없거나 훅을 모르는 옛 것이라 검사하지 못함. main을 받은 뒤 다시 푸시" >&2
+    exit 1
+}
+py=$(command -v python || command -v python3) || { echo "pre-push: python을 찾지 못해 검사하지 못함" >&2; exit 1; }
+exec "$py" deploy/check_push.py --pre-push "$@" 1>&2
