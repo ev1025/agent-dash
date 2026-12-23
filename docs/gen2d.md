@@ -4,9 +4,9 @@
 
 - 2D 생성에는 이 저장소에 없는 별도 후처리 코드(config `m3d_src` 폴더의 `weather.py` · `m3_ext.py` · `img_box.py`, 필요한 함수는 4.3절)가 있어야 한다. `m3d_src`를 비워 두면 2D 생성(`zimage_gen`) · 조건 보기(`cond_look`) · 영상 합성(`video_compose`)이 등록되지 않고, 조건 칸의 시작은 3D 묶음까지만 돈다
 - 생성 도구: `tools/design/2d/zimage/gen.py`(GPU 진입) · `post.py`(numpy · cv2 순수 함수) · 자체 시험 `test_post.py`
-- 흐름: `workflows/yolo_synth/graph.py`(등록 `dashboard/flows.py` `FLOWS["yolo_synth"]`)
-- 상황판: `dashboard/jobs.py`(등록 `ZIMAGE` · 큐 관문 · GPU 0 상주 허용 · 감시) · `dashboard/synth.py`(시작 · 상태 · 판정 기록 · zip · 그림 지우기)
-- 화면: Design > Yolo Detect 조건 칸(`static/synth.js`) · 샘플 · 판정 칸(`static/gen.js`). 칸 나눔 · 판정 칸 세부는 `docs/yolo_detect.md`(조각 16 · 18)
+- 흐름: `workflows/yolo_synth/graph.py`(등록 `backend/app/services/flow_service.py` `FLOWS["yolo_synth"]`)
+- 상황판: `backend/app/services/job_service.py`(등록 `ZIMAGE` · 큐 관문 · GPU 0 상주 허용 · 감시) · `backend/app/services/synth_service.py`(시작 · 상태 · 판정 기록 · zip · 그림 지우기)
+- 화면: Design > Yolo Detect 조건 칸(`frontend/static/synth.js`) · 샘플 · 판정 칸(`frontend/static/gen.js`). 칸 나눔 · 판정 칸 세부는 `docs/yolo_detect.md`(조각 16 · 18)
 
 ## 1. 전체 길 · 요구 사항
 
@@ -84,7 +84,7 @@
 | `jobs.CONDITIONS` | 날씨(맑음 · 구름 · 비 · 눈) · 시간(새벽 · 아침 · 점심 · 해질녘 · 저녁 · 야간) · 카메라(RGB · 적외선), `multi`, 기본 맑음 · 점심 · RGB | `post.ORDER` · `post.DEFAULT`(`test_batch`) |
 | `jobs.PERSON` | 옷(무관 · 밝은 · 어두운, 기본 무관) · 성별(남 · 여, 기본 남), `multi`. 목록은 여기 한 곳 | `post.PERSON`이 값을 다 앎(`test_batch`) |
 | `jobs.HEADS` | "0" ~ "330" 30°마다 12개(몸 방향 기본). 고를 수 있는 각은 1°마다(`heads` 칸 options 0 ~ 359) | |
-| `jobs.COUNT_MAX` | 10,000 | `gen.COUNT_MAX` · 흐름 `count` `max` · `ZIMAGE` `count` `max` · `app.Resume` `decisions` · `reasons` 상한 · `GET /api/synth` `batch.gen.count_max`(`test_batch` · `test_synth`) |
+| `jobs.COUNT_MAX` | 10,000 | `gen.COUNT_MAX` · 흐름 `count` `max` · `ZIMAGE` `count` `max` · `flow_schema.Resume` `decisions` · `reasons` 상한 · `GET /api/synth` `batch.gen.count_max`(`test_batch` · `test_synth`) |
 | `jobs.BODY_BATCH["fields"]` | 몸 칸(보기 칸 뺌) + `heads` + 격자(`pitch` (20, 10, 1) · `dist` (4, 1, 1)) + `**CONDITIONS` + `**PERSON` + `scale`(`float` 0.5 ~ 1, 기본 1) | `rb.COND` = `list(CONDITIONS) + list(PERSON)`(`test_body` · `test_batch`) |
 | `jobs.M3D_BATCH["fields"]` | 같이 `**PERSON`(mann3d 묶음도 `rb.COND`를 씀, manifest `conditions` 5칸) | `test_batch` |
 | `render_batch.COND` | `("weather", "time", "camera", "clothes", "gender")` | 위 |
@@ -387,7 +387,7 @@
 - `fields`: `**BODY_BATCH["fields"]`(몸 방향 · 사람 2칸 · 키 비율 포함) + `background`(꼭) + `prompt`(`ZIMAGE`와 같음, `min` 0 · `max` 2000) + `count`(`int` 1 ~ `COUNT_MAX`, `optional`, 서버가 K를 넣음) + `samples`(`ZIMAGE`와 같음)
 - `Runs.start(name, config, own=False)`: `check_fields` 뒤 업로드 · 배경 칸은 받은 이름으로 되돌려 실행 입력에 둔다(서버 경로를 입력에 두지 않고, `run.tool`이 작업 실행기에서 다시 바꾸게)
 - `listing()`의 흐름 칸에 `own`, `detail()`의 `run`에 `jobs`(`{단계 열쇠: 작업 id}`), 목록 요약(`flows.summary`)에 입력 `count` · `posture`
-- `Runs.synth_use`: app이 `synth_tab.approved`를 넣음(기록 단계의 쓴 자세 '승인')
+- `Runs.synth_use`: `main.py`의 `create_app`이 `synth_tab.approved`를 넣음(기록 단계의 쓴 자세 '승인')
 - `own` 흐름에서 `run.tool`이 끝난(결과 없는) 앞 작업을 새 작업으로 갈아 끼우면 앞 작업은 `jobs.forget`(어느 실행에도 안 걸려 그림 지우기가 못 지우므로)
 
 ### 9.2 상태 · 단계
@@ -463,8 +463,8 @@
 ### 10.3 승인 장 쓰기
 
 - 승인 zip(`GET /api/synth/runs/{rid}/approved.zip`): 승인 줄마다 `job`(없으면 `gen`) 작업에서 `images/<이름>.jpg` · `labels/<이름>.txt` + `verdicts.json`. 실행 폴더의 임시 파일로 묶고(수천 장이면 1GB쯤) 보낸 뒤 지움. 파일 이름 `approved_<rid 앞 8자>.zip`(`?name=`은 `docs/yolo_detect.md`(조각 29)). 승인 장 그림을 하나라도 지웠으면 410, 승인 0장이면 작업을 보지 않고 `verdicts.json`만
-- 데이터셋(`datasets.py`, `docs/datasets.md`(조각 14)): 승인 장마다 `job`(없으면 `gen`) 작업에서 그림 · 라벨. 목록 `images` = 승인 줄의 작업이 다 남았는지(승인 0이면 `gen`)
-- 영상(`video.py`, `docs/yolo_detect.md`(조각 13)): 고를 목록 `gens`는 흐름 실행 하나에 한 줄(실행 meta `steps`의 작업을 묶음, 줄 `id` · `created` · `posture` = 첫 작업(샘플), 장은 작업 차례 = 계획 차례, 장마다 `job`). 실행 밖 작업 · 옛 실행(작업 하나)은 그대로 한 줄, `GENS_LIST` 30은 줄 수. 부르는 쪽은 구간 `gen`에 고른 장의 `job`을 보낸다(장에 `job`이 없으면 줄 `id`, 화면 없음)
+- 데이터셋(`dataset_service.py`, `docs/datasets.md`(조각 14)): 승인 장마다 `job`(없으면 `gen`) 작업에서 그림 · 라벨. 목록 `images` = 승인 줄의 작업이 다 남았는지(승인 0이면 `gen`)
+- 영상(`video_service.py`, `docs/yolo_detect.md`(조각 13)): 고를 목록 `gens`는 흐름 실행 하나에 한 줄(실행 meta `steps`의 작업을 묶음, 줄 `id` · `created` · `posture` = 첫 작업(샘플), 장은 작업 차례 = 계획 차례, 장마다 `job`). 실행 밖 작업 · 옛 실행(작업 하나)은 그대로 한 줄, `GENS_LIST` 30은 줄 수. 부르는 쪽은 구간 `gen`에 고른 장의 `job`을 보낸다(장에 `job`이 없으면 줄 `id`, 화면 없음)
 - `workflows/yolo_synth/CLAUDE.md`: "결과는 상황판 작업 폴더에만 두고 원본 데이터셋 · 학습 목록에 쓰지 않는다. 승인분은 zip 내려받기로만 나가고, 학습에 넣을지는 학습 쪽 절차가 정한다"
 
 ## 11. API
@@ -484,7 +484,7 @@
 | `POST /api/jobs` | `zimage_gen`은 `own`이라 400 | |
 | `GET /api/jobs/{id}/image/{path}` | `img/` · `gen/`의 jpg | |
 
-- `app.Batch`에 `prompt` · `samples`(생성 켜짐만 봄), `app.Resume`에 `decisions`(`Field(max_length=COUNT_MAX)`) · `reasons`
+- `synth_schema.Batch`에 `prompt` · `samples`(생성 켜짐만 봄), `flow_schema.Resume`에 `decisions`(`Field(max_length=COUNT_MAX)`) · `reasons`
 - 연결(`create_app`): `synth_tab.runs = runs` · `runs.synth_use = synth_tab.approved`
 
 ### 11.2 `synth.batch` 생성 켜짐 갈래(`_make`)
@@ -502,7 +502,7 @@
 | 503 | `프로세스 목록을 읽지 못함`(큐 읽지 못함 · 설정 없음) · GPU 상태를 읽지 못함 · `gpu_uuid` 없음 |
 
 - `BANNED = re.compile(r"\bshadows?\b|그림자", re.I)`. 검사는 `unicodedata.normalize("NFKC", prompt)`에(자모로 나뉜 한글 · 전각 글자도 잡게), 흐름에 넘기는 글은 칸 검사 그대로
-- `synth.py` 상수: `GEN_LOAD_S = 110` · `GEN_PER_S = 7` · `GEN_TRIES = 4` · `GEN_RELOAD_S = 13` · `KEEP_RUNS = 5` · `BG_SIZE = [1280, 720]` · `BATCH_MAX = 24`
+- `synth_service.py` 상수: `GEN_LOAD_S = 110` · `GEN_PER_S = 7` · `GEN_TRIES = 4` · `GEN_RELOAD_S = 13` · `KEEP_RUNS = 5` · `BG_SIZE = [1280, 720]` · `BATCH_MAX = 24`
 
 ## 12. config · 등록
 
@@ -554,7 +554,7 @@
 | 지운 실행의 zip | 410 |
 | 결과 줄 모양이 틀림 · 결과 줄 없음 | `sample_gate` · `gallery`가 `fail` -> END(이어 하기 없음) |
 
-- 유지하는 것: bwrap(`/` 읽기 전용, `out/` · `tmp/`만 쓰기, PID 공간), 자식 환경변수 허용 목록(`ANTHROPIC_*` 없음), 읽기 전용 디스크(`policy.py` `DATA_RO`)는 읽기만, `synth_protect` 규칙, 화면 `textContent`
+- 유지하는 것: bwrap(`/` 읽기 전용, `out/` · `tmp/`만 쓰기, PID 공간), 자식 환경변수 허용 목록(`ANTHROPIC_*` 없음), 읽기 전용 디스크(`policy_service.py` `DATA_RO`)는 읽기만, `synth_protect` 규칙, 화면 `textContent`
 
 ## 14. 화면(조건 칸 · 진행)
 
@@ -622,19 +622,19 @@
 | 몸 방향 격자(`head_from` · `head_step` · `head_n`) 입력 | N = `head_n` × `pitch_n` × `dist_n` |
 | 옛 `verdicts.json`(`job` 없음 · `timing` dict · `prompts` 카메라 열쇠) | 비교 · zip · 데이터셋은 `gen`으로, 사람 열은 `-` |
 
-- 시험: 옛 그래프(`dashboard/tests/old_synth_graph.py` = 조각 15 전의 `workflows/yolo_synth/graph.py` 그대로) + 가짜 생성기 낱말 `OLD`로 실행을 갤러리 대기까지 -> 등록표 `graph`를 새 파일로 바꿈 -> 판정 저장 -> 끝 · 기록 줄 `job` = `gen` · zip · 비교 줄 · 데이터셋 묶기. 같은 방법으로 생성 단계 실패 -> 새 그래프 [이어 하기] -> V장 작업 1개
+- 시험: 옛 그래프(`backend/tests/old_synth_graph.py` = 조각 15 전의 `workflows/yolo_synth/graph.py` 그대로) + 가짜 생성기 낱말 `OLD`로 실행을 갤러리 대기까지 -> 등록표 `graph`를 새 파일로 바꿈 -> 판정 저장 -> 끝 · 기록 줄 `job` = `gen` · zip · 비교 줄 · 데이터셋 묶기. 같은 방법으로 생성 단계 실패 -> 새 그래프 [이어 하기] -> V장 작업 1개
 
 ## 17. 시험
 
-- PC 명령: `dashboard`에서 상황판 venv `-m pytest` · `node --test tests/*.test.mjs`, numpy 파이썬으로 `python tools/design/2d/zimage/test_post.py`(종료 0 = 통과)
+- PC 명령: `backend`에서 상황판 venv `-m pytest`, `frontend`에서 `node --test tests/*.test.mjs`, numpy 파이썬으로 `python tools/design/2d/zimage/test_post.py`(종료 0 = 통과)
 
 ### 17.1 상황판 pytest
 
 - 가짜
-  - `dashboard/tests/fake_gen.py`(표준 라이브러리만): `job.json`과 묶음 manifest를 읽어 계획의 `[start, stop)` 장마다 진행 줄, `out/img/<이름>.jpg`(배경 바이트 그대로) · `out/label/<이름>.txt`(manifest 상자, 클래스 = manifest cls) · `out/layer/<이름>.png` · `out/gen/<이름>_a<k>.jpg`, 결과 R은 4.4절 꼴. 계획 · 말 · 줄인 상자는 `post.py`의 `ORDER` · `PERSON` · `DEFAULT` · `picked` · `plan` · `words` · `shrink` 등을 ast로 골라 표준 라이브러리 이름공간에서 실행(같은 식을 두 번 적지 않음, 상황판 venv에 numpy 없음)
+  - `backend/tests/fake_gen.py`(표준 라이브러리만): `job.json`과 묶음 manifest를 읽어 계획의 `[start, stop)` 장마다 진행 줄, `out/img/<이름>.jpg`(배경 바이트 그대로) · `out/label/<이름>.txt`(manifest 상자, 클래스 = manifest cls) · `out/layer/<이름>.png` · `out/gen/<이름>_a<k>.jpg`, 결과 R은 4.4절 꼴. 계획 · 말 · 줄인 상자는 `post.py`의 `ORDER` · `PERSON` · `DEFAULT` · `picked` · `plan` · `words` · `shrink` 등을 ast로 골라 표준 라이브러리 이름공간에서 실행(같은 식을 두 번 적지 않음, 상황판 venv에 numpy 없음)
   - 프롬프트 낱말: `DROP`(계획 번호 3의 배수가 '틀 어긋남', 시도 4번) · `ALLDROP`(전부) · `CUT`(계획 2번 '계획 잘림', 시도 0번) · `FAIL`(`{"msg"}` 한 줄 뒤 종료 1) · `BADIN`(종료 2) · `SLOW`(장마다 0.5초) · `TAIL`(마지막 작업만 장마다 2초) · `NOCOUNT`(count 없으면 종료 1) · `NOLAYER`(층 없는 예전 결과) · `OLD`(조각 15 전 결과: 장 이름 = 보기 이름 · 조건 3칸 · count 등 무시 · 보기마다 1장 · `prompts` 카메라 열쇠 · `prompt_frame` 없음)
   - 시험이 `jobs.ZIMAGE["script"]`를 `fake_gen.py`로, `jobs.procs` · `jobs.kids`를 목록 함수로 바꿔 끼움. nvidia-smi는 `fake_nvidia_smi.py`, 묶음은 `fake_body.py`(manifest `conditions` 5칸 · `scale` · `heads`)
-- `dashboard/tests/test_gen.py`
+- `backend/tests/test_gen.py`
 
 | 시험 | 볼 것 |
 |---|---|

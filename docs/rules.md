@@ -3,8 +3,8 @@
 - 처음 읽으면 1.1절(한계) -> 3절(문답) -> 5.3절(규칙 10개) -> 10.1절(실패하면 막는 길) 순서가 빠르다
 - 상황판은 이 대시보드, 조각 N 은 개발 단위 번호, 표지는 턴마다 만드는 토큰이다(`README.md` 1장의 접힌 표). 실측 C5 같은 번호는 `docs/platform.md` 10.3절의 확인 호출 번호다
 - 상황판 세션(Claude · Antigravity)의 도구 호출을 실행 직전에 상황판에 묻는 훅, 켜고 끄는 상황판 규칙 · 판단 · 차단 기록, 규칙 · 기록 · 작업 화면, 작업 칸(bwrap)의 비밀 자리 가림, 저장소 푸시 전 검사를 다룬다
-- 코드: `dashboard/hook_gate.py`(훅) · `dashboard/policy.py`(규칙 · 판단 · 기록 · 훅 소켓 · 턴 설정 파일) · `dashboard/turns.py`(턴 맥락 · 빠짐 감지 · 막힘 줄 · `_fail` · `check_settings`) · `dashboard/app.py`(API · `agy_enabled`) · `dashboard/claude_settings.json`(고정 거부 규칙) · `dashboard/session_rules.md`(공통 규칙) · `dashboard/static/rules.js`(규칙 · 기록 화면) · `dashboard/jobs.py` `masks`(비밀 자리 가림) · `tools/docs/deck.py`(발표 자료 링크 거부) · `deploy/check_push.py` · `deploy/hooks/pre-push`(푸시 전 검사)
-- 시험: `dashboard/tests/test_gate.py`(훅 · 규칙 · 기록 · 빠짐 감지 · 규칙 API) · `test_turns.py`(턴 설정 · agy 끔) · `test_jobs.py`(가림) · `test_public_docs.py`(링크 거부) · `test_check_push.py`(푸시 전 검사), 가짜 claude `fake_claude.py`
+- 코드: `backend/hook_gate.py`(훅) · `backend/app/services/policy_service.py`(규칙 · 판단 · 기록 · 훅 소켓 · 턴 설정 파일) · `backend/app/services/turn_service.py`(턴 맥락 · 빠짐 감지 · 막힘 줄 · `_fail` · `check_settings`) · `backend/app/api/rule_router.py`(규칙 · 기록 API) · `backend/app/core/config.py`(`agy_enabled` 기본값 · 검사) · `backend/claude_settings.json`(고정 거부 규칙) · `backend/session_rules.md`(공통 규칙) · `frontend/static/rules.js`(규칙 · 기록 화면) · `backend/app/services/job_service.py` `masks`(비밀 자리 가림) · `tools/docs/deck.py`(발표 자료 링크 거부) · `deploy/check_push.py` · `deploy/hooks/pre-push`(푸시 전 검사)
+- 시험: `backend/tests/test_gate.py`(훅 · 규칙 · 기록 · 빠짐 감지 · 규칙 API) · `test_turns.py`(턴 설정 · agy 끔) · `test_jobs.py`(가림) · `test_public_docs.py`(링크 거부) · `test_check_push.py`(푸시 전 검사), 가짜 claude `fake_claude.py`
 - 사용법(켜고 끄기 · 기록 지우기 · 훅 설치)은 `docs/usage.md` '상황판 규칙 · 차단 기록' · '푸시 전 검사'
 
 ## 1. 원칙 · 하지 않는 것
@@ -44,7 +44,7 @@
   ```json
   "disableAllHooks": false,
   "hooks": {"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command",
-    "command": "<상황판 파이썬> -I -S <저장소>/dashboard/hook_gate.py <주소> <표지> || exit 2",
+    "command": "<상황판 파이썬> -I -S <저장소>/backend/hook_gate.py <주소> <표지> || exit 2",
     "timeout": 5, "onFailure": "block"}]}]}
   ```
 
@@ -108,7 +108,7 @@
 - 재시작 전 claude(서비스 `KillMode=process`로 남은 것)의 문의는 모르는 표지라 막힌다. 신원이 맞으면 `docs/platform.md`(조각 1) `recover`가 끈다
 - 상황판 밖 claude(터미널)는 이 훅이 없다(사용자 설정만 읽음)
 
-## 5. 판단(`policy.py`)
+## 5. 판단(`policy_service.py`)
 
 ### 5.1 판단 차례
 
@@ -137,7 +137,7 @@
 
 ### 5.3 켜고 끄는 규칙 10개
 
-- 모두 기본 켬. 판단 코드는 `policy.py`의 `RULES`(정의는 코드이고 DB로 바뀌지 않음, `rules_seed.json` 없음). 아래 예시 · 반례와 "조각 1 모양 대조" 표(5.8절)를 시험 표(`test_gate.py`의 `CAUGHT` · `SPARED` · `SHAPES`)로 고정한다
+- 모두 기본 켬. 판단 코드는 `policy_service.py`의 `RULES`(정의는 코드이고 DB로 바뀌지 않음, `rules_seed.json` 없음). 아래 예시 · 반례와 "조각 1 모양 대조" 표(5.8절)를 시험 표(`test_gate.py`의 `CAUGHT` · `SPARED` · `SHAPES`)로 고정한다
 
 | `id` · 이름 | 도구 | 걸리는 것(예시) / 안 걸리는 것(반례) | 이유 |
 |---|---|---|---|
@@ -203,7 +203,7 @@
   - 프로그램이 스스로 쓰는 것: `python x.py --out /mnt/data1/y` · `tar -C` · `unzip -d` · `git -C … checkout` · `gzip` · `rsync` · 스크립트 안의 쓰기
   - 같은 명령 안에서 만든 링크로 쓰기: `ln -s /mnt/data1/x d && cp a d/b`(판단할 때 링크가 아직 없음)
   - `chmod` · `chown`
-- 파일 도구의 `data1` ~ `data4` 쓰기 · `rm` · `mv` 글자 맞춤은 고정 거부 규칙이 그대로 맡는다(5.9절). `session_rules.md`: "셸 쓰기(리다이렉트 · `cp` · `mv` · `tee` 등)의 대상이 그 안이면 막힌다", `static/arch.js`: `data1 ~ data4 쓰기 막음: 파일 도구(고정 규칙) · 셸 쓰기 대상(상황판 규칙 data_ro)`
+- 파일 도구의 `data1` ~ `data4` 쓰기 · `rm` · `mv` 글자 맞춤은 고정 거부 규칙이 그대로 맡는다(5.9절). `session_rules.md`: "셸 쓰기(리다이렉트 · `cp` · `mv` · `tee` 등)의 대상이 그 안이면 막힌다", `frontend/static/arch.js`: `data1 ~ data4 쓰기 막음: 파일 도구(고정 규칙) · 셸 쓰기 대상(상황판 규칙 data_ro)`
 
 ### 5.6 `gpu_env`
 
@@ -236,9 +236,9 @@
 ### 5.7 Antigravity 도구
 
 - 설정 칸 `agy_enabled`(기본 `false`, 불리언이 아니면 뜰 때 오류). GPU 서버 실측 전이라 꺼 두고, 실측 날에도 이 칸만 켠다(시험 설정 `conftest.py`만 `true`). 꺼져 있으면
-  - `app.create`: 엔진이 agy로 정해지면 400(모델만 적어 agy로 정해지는 경우 포함)
+  - `session_router.create`: 엔진이 agy로 정해지면 400(모델만 적어 agy로 정해지는 경우 포함)
   - `Runner.update`: 다른 엔진에서 agy로 바꿀 때만 400
-  - `Runner.check_meta` · `app.message`: agy 세션에 보내기 400(`message`는 설치 · 로그인 확인(503)보다 먼저)
+  - `Runner.check_meta` · `session_router.message`: agy 세션에 보내기 400(`message`는 설치 · 로그인 확인(503)보다 먼저)
   - 문구는 모두 `Antigravity는 GPU 서버 실측 전이라 꺼 두었습니다(config agy_enabled)`
   - 있는 agy 세션의 보기 · 이름 · 보관 · 지우기 · Claude로 바꾸기는 됨. 켜진 설정에서는 agy 세션 · 턴이 그대로(`docs/chat.md`(조각 19))
 - 모르는 도구(`unknown_tool`, 이름 '모르는 도구', 켜고 끄기 없음): 엔진이 agy이고 받은 도구 이름(바꾸기 전, `normalize_hook`이 `agy_tool`에 남김)이 표(`turns.AGY_TOOL_MAP`) · `turns.AGY_READS` 밖이면 막고 기록. 날 이름 `Bash` · `Write` 등도 표 밖. 자리는 모양 검사 · 흐름 규칙 고장 다음
@@ -265,14 +265,14 @@
 
 ### 5.9 고정 거부 규칙
 
-- `dashboard/claude_settings.json`의 `permissions.deny` 82줄. Claude Code가 훅 뒤에 적용한다(훅 -> 거부 규칙 차례는 2026-12-14 실제 턴으로 확인, 자동 판단 차례는 미실측). 훅에서 겹쳐 보지 않는다. 화면에는 보이지 않고(9.1절) `GET /api/rules`의 `fixed`로만 준다. 바꾸려면 저장소에서 고쳐 배포
+- `backend/claude_settings.json`의 `permissions.deny` 83줄. Claude Code가 훅 뒤에 적용한다(훅 -> 거부 규칙 차례는 2026-12-14 실제 턴으로 확인, 자동 판단 차례는 미실측). 훅에서 겹쳐 보지 않는다. 화면에는 보이지 않고(9.1절) `GET /api/rules`의 `fixed`로만 준다. 바꾸려면 저장소에서 고쳐 배포
   - 적힌 저장소 자리 `/mnt/data0/agent-dash`는 턴 설정을 쓸 때 실제 자리로 바꾸고, `AGENT_DASH_VAR`로 상태 폴더를 저장소 밖에 두었으면 그 폴더의 읽기 · 고치기 거부를 더한다(`Policy.deny_rules`)
 - 묶음
   - `sudo` · `pkill` · `killall` · `crontab` · `systemctl`
   - 키 · 비밀값 읽기: `Read(...)` 8줄(`~/.ssh` · `~/.claude/.credentials.json` · 상황판 `var/**` · `~/.git-credentials` · `~/.netrc` · `~/.config/gh` · 공용 HF 토큰 두 파일)과 같은 자리의 셸 접근(API 키 파일 `keys/key*` 포함)
   - `ssh` · `scp` · `sftp` · `rsync`
   - `data1` ~ `data4` · 공용 `HF_HOME`의 파일 도구 쓰기와 `rm` · `mv` 글자 맞춤
-  - 상황판 자신: `dashboard/` · `deploy/` · `tools/` · `ext/` 고치기, 흐름 폴더의 규칙 · 지침 · 화면 · 파이썬 고치기와 `graph.py` · `hooks.json` · `.md` 셸 접근, `.claude/` · `.mcp.json`, 셸로 고치면 바로 듣는 파일 이름 `claude_settings` · `session_rules` · `hook_gate`
+  - 상황판 자신: `backend/` · `frontend/` · `deploy/` · `tools/` · `ext/` 고치기, 흐름 폴더의 규칙 · 지침 · 화면 · 파이썬 고치기와 `graph.py` · `hooks.json` · `.md` 셸 접근, `.claude/` · `.mcp.json`, 셸로 고치면 바로 듣는 파일 이름 `claude_settings` · `session_rules` · `hook_gate`
   - 3D 미리보기가 실행하는 저장소 밖 생성 코드 두 파일(`docs/pose3d.md`(조각 6))
   - 사용자 서비스 폴더 · `~/.claude/settings.json` · `~/.claude.json`, `env -i` · `env --ignore-environment` · `systemd-run`
   - GPU `CUDA_VISIBLE_DEVICES`(5.6절)
@@ -359,7 +359,7 @@
 ## 9. 화면
 
 - 근거(2026-12-17): 작업 · 기록 · 규칙 화면은 꼭 필요한 기능만 남긴다. 기록은 '문제만' 기본 · 세션 고르기 뺌, 메뉴는 작업 · 규칙 · 기록 셋 그대로
-- 왼쪽 메뉴 "규칙"(`#rules`) · "기록"(`#log`)은 같은 화면(`scr-rules`)의 `<details id="rules">` "규칙 · 기록"을 펼쳐 한쪽만 보인다(`static/shell.js`). 규칙 · 기록 칸 코드는 ES 모듈 `rules.js`(정적 검사 대상), 막힘 줄 · 꺼진 규칙 경고 · 바뀜 알림은 `main.js`
+- 왼쪽 메뉴 "규칙"(`#rules`) · "기록"(`#log`)은 같은 화면(`scr-rules`)의 `<details id="rules">` "규칙 · 기록"을 펼쳐 한쪽만 보인다(`frontend/static/shell.js`). 규칙 · 기록 칸 코드는 ES 모듈 `rules.js`(정적 검사 대상), 막힘 줄 · 꺼진 규칙 경고 · 바뀜 알림은 `main.js`
 - 모두 `textContent`로만 넣는다(요약 · 이유 · 이름은 세션이 만든 글). 인라인 · 외부 주소 없음. 확인 창은 `ask()`(`docs/ui.md`)
 
 ### 9.1 규칙(`#rules`)
@@ -456,14 +456,14 @@
 - 먼저 정한 것 2가지: (1) 기본 규칙 표(5.3절 근거 줄) (2) 조각 0의 확인 호출에 더하기(C5 훅의 종료 1 경우 · 셸로 도는지, 깨진 `--settings` 1회(C16), plan 모드 계획 파일 쓰기 1회(C17))
 - 기본값으로 둔 것: 상황판 소켓 하나 + 턴 표지, PC 시험은 TCP(`AF_UNIX`가 없을 때만), 꼬리 `|| exit 2`, 켜고 끄기는 모든 세션 공통, 끌 때만 확인 창, 허용도 모두 기록, 기록은 자동으로 지우지 않음, 빠짐은 성공 결과만 턴을 멈춤, 규칙 정의는 코드, 기록 칸은 열려 있을 때만 2초 조회
 - 내려받기 없음(표준 라이브러리 `socketserver` · `sqlite3` · `shlex` · `secrets`만)
-- Claude Code 동작에 기대는 곳은 넷뿐이다: 훅 종료 코드 · 출력의 뜻(`hook_gate.py` 끝부분) · 훅 설정 항목(`policy.Policy.settings_file`) · 이벤트 모양(`turns.py`의 `blocks()` · `_read_events` · `_check_results`) · 가짜(`fake_claude.py`). 동작이 바뀌면 이 자리만 고친다
+- Claude Code 동작에 기대는 곳은 넷뿐이다: 훅 종료 코드 · 출력의 뜻(`hook_gate.py` 끝부분) · 훅 설정 항목(`policy.Policy.settings_file`) · 이벤트 모양(`turn_service.py`의 `blocks()` · `_read_events` · `_check_results`) · 가짜(`fake_claude.py`). 동작이 바뀌면 이 자리만 고친다
 - 묶음 2(격리 · 규칙)에서 정한 것: `data_ro`는 글 검사부터(bwrap 감싸기는 뒤로), agy는 막아 두고 실측 날을 잡음, 작업 칸은 비밀 자리 가리기만(네트워크는 도구별 확인 뒤), '뒤에서 막힘'을 '문제만'에 넣음
 
 ## 11. 작업 칸 격리 보강
 
 ### 11.1 비밀 자리 가리기(`jobs.masks`)
 
-- 작업 도구 · 3D 엔진 모두 `jobs.command()`를 불러(`synth.py`) 한 곳에서 둘에 걸린다. bwrap이 `--ro-bind / /`라 가리지 않으면 칸 안에서 API 키 · 구독 로그인 · 입장 토큰 · `~/.ssh`가 읽힌다
+- 작업 도구 · 3D 엔진 모두 `jobs.command()`를 불러(`synth_service.py`) 한 곳에서 둘에 걸린다. bwrap이 `--ro-bind / /`라 가리지 않으면 칸 안에서 API 키 · 구독 로그인 · 입장 토큰 · `~/.ssh`가 읽힌다
 - `masks(var)`: 아래 자리 중 있는 것만(없는 자리는 bwrap이 못 묶어 뺌), 실제 경로로
 
 | 자리 | 가리는 법 |
@@ -561,7 +561,7 @@
 - agy: `test_agy_unknown_tool_is_blocked`(표 밖 이름 · 날 이름 `Bash` 막힘 · 기록 `("deny", "unknown_tool")` · `ctx.denied`에 들어감, `run_command` 허용, Claude 엔진의 모르는 이름 허용, `AGY_READS`에 넣은 이름 허용) · `test_agy_unclear_input_is_blocked` · `test_turns.py::test_agy_is_off_until_enabled`
 - 가짜 claude로 끝까지: `git push` 막힘(오류 결과 · `gate` 줄 위치 · DB `deny`/`git_push`, 턴 `done`) / 한 턴에 두 호출 사이 `git_push` 끄기 -> 둘째 허용 · `rule_changes` 줄, 다음 턴도 허용, 다시 켜면 막힘, 상황판을 다시 띄워도 끈 상태가 남음 / 하위 에이전트의 `git push` 막힘 · `mcp__fake__ping` 허용 기록 / `ignore_hooks` 두 가지 / `deny_after` -> `later='denied'` / 늦은 판단 / 판단 예외 · DB `OSError` -> 턴 `failed` / 끝난 턴의 늦은 처리기 실패가 다음 턴을 건드리지 않음 / 판단을 1.5초 늦춘 동안 다른 요청 · 다른 세션 턴이 늦지 않음(각 0.5초 안) / 신호 · 시간 초과 훅 / 종료 1 스크립트(꼬리 있음 · 없음) / 턴 설정 파일 쓰기 실패 / 깨진 저장소 설정 · 두 훅 칸 · 깨진 DB / 턴 설정 내용(고정 거부 목록이 저장소 파일과 같음 · 옮긴 21줄 없음 · `disableAllHooks` 거짓 · PreToolUse 항목 · 표지 · 꼬리 · 공통 규칙 글, `test_settings_file_parses`) / 턴이 끝나면 설정 파일이 지워지고 그 표지는 막힘, 뜰 때 남은 파일은 그대로 / 두 세션 동시 / 서로게이트 · 제어 문자 정리
 - 기록 '문제만': `test_problem_filter_includes_later_denied`(훅 허용 뒤 막힌 줄이 `problem`에 있고 `deny`에는 없음, 그냥 허용 줄은 `problem`에 없음)
-- API(`test_rules_api`): 규칙 id 목록(끝에 `data_ro` · `gpu_env`) · 고정 목록 82개, `{"on": false}` 200, `{"on": "false"}` · `{"on": 0}` 422, 없는 규칙 404, Origin 없음 403, 쿠키 없음 401, DB 쓰기 실패 503이고 상태 그대로, 기록 거르기, `limit` 0 · 501 · 모양이 틀린 세션 ID 422, `gate`(`off` · `last`)
+- API(`test_rules_api`): 규칙 id 목록(끝에 `data_ro` · `gpu_env`) · 고정 목록 83개, `{"on": false}` 200, `{"on": "false"}` · `{"on": 0}` 422, 없는 규칙 404, Origin 없음 403, 쿠키 없음 401, DB 쓰기 실패 503이고 상태 그대로, 기록 거르기, `limit` 0 · 501 · 모양이 틀린 세션 ID 422, `gate`(`off` · `last`)
 - 가림(`test_jobs.py`): `test_bwrap_command_shape` · `test_masks_only_existing` · `test_masks_cover_settings_read_deny` · `test_bwrap_hides_secrets`(리눅스 · bwrap 전용) / 링크 거부: `test_public_docs.py::test_deck_link_refused`(리눅스 전용, 상대 · 절대 링크 둘 다 실패 · 오류 글에 '링크' · `out/`에 pptx · `text.md` 없음)
 - 푸시 전 검사(`test_check_push.py`): worktree에서도 본 저장소 목록 · 어디에도 없으면 종료 2 / 새 모양 걸림 · 안 걸림 / `--pre-push`: 올리는 ref만 · 지우기 건너뜀 · 원격 ref 이름 · 태그 메시지 · 칸이 다른 줄 · 원격마다 추적 ref / 태그 사슬 · 태그 이름 머리 · UTF-16 태그 메시지 · 블롭 ref · `git replace` / 실제 푸시(공백 · 한글 폴더 + 임시 bare 원격 + 공용 훅, 본 checkout과 worktree 모두 옛 검사기는 막힘 · 깨끗한 커밋은 올라감 · 걸리는 커밋은 막힘) / `test_author_allow_list`
 - 리눅스에서만(윈도우 PC에서 건너뜀, GPU 서버에서 돎): 주소가 `unix:`이고 소켓이 `var/run` 안 · 권한 600 / 남은 소켓은 지우고 열림 · 소켓이 아닌 파일이면 시작 실패 · 200바이트 경로는 시작 실패 / 듣는 곳 없는 소켓 · 없는 경로 -> 막힘 / 링크로 밖에 쓰기 -> `write_outside` · `.env`를 가리키는 링크 읽기 -> `env_read`(`test_link_to_env_is_blocked`) / `test_data_ro_follows_links` / conftest: 소켓 경로가 100바이트를 넘으면 `var`를 `/tmp` 아래 짧은 임시 폴더에

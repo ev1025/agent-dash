@@ -1,34 +1,39 @@
 # 기반 · 접속 · 구조
 
 - GPU 서버의 사용자 서비스(uvicorn 1개)가 `claude -p` 턴을 돌리고, PC · 폰 브라우저가 유닉스 소켓 + SSH 포워딩으로 들어와 보는 상황판의 뼈대: 접속 · 입장 · 요청 검사, 세션 기록, 턴 실행 규약, 고정 거부 · 공통 규칙, 서비스 · 프로세스 묶음, 푸시 전 검사, 구조 화면, 시험 구성, 그 바탕이 된 GPU 서버 실측(조각 0)
-- 코드 자리: `dashboard/app.py`(웹 · 입장 · 요청 검사) · `dashboard/turns.py`(턴 실행 · 기록 · 검사 · 중지 · 재시작 정리) · `dashboard/claude_settings.json` · `dashboard/session_rules.md` · `dashboard/jobs.py`(`scope` · `command`) · `deploy/agent-dash.service` · `deploy/check_push.py` · `dashboard/static/arch.js` · `dashboard/tests/`
+- 코드 자리: `backend/main.py`(띄우기 · 서비스 잇기) · `backend/app/api/auth_router.py`(입장) · `backend/app/core/security.py`(토큰 · 쿠키 · 요청 검사) · `backend/app/core/config.py`(설정 읽기 · 검사) · `backend/app/services/turn_service.py`(턴 실행 · 기록 · 검사 · 중지 · 재시작 정리) · `backend/claude_settings.json` · `backend/session_rules.md` · `backend/app/services/job_service.py`(`scope` · `command`) · `deploy/agent-dash.service` · `deploy/check_push.py` · `frontend/static/arch.js` · `backend/tests/`
 - 접속 · 배포 · 토큰 교체 절차는 `docs/usage.md`, 대화 화면 · 여러 세션은 `docs/chat.md`(조각 2 · 19), 상황판 규칙 · 훅은 `docs/rules.md`(조각 3)
 
 ## 1. 구성
 
 | 파일 | 내용 |
 |---|---|
-| `.gitignore` | `dashboard/var/` · `work/` · `projects/` · `ext/` · `deploy/*.local.*` · `CLAUDE.local.md` · `.claude/settings.local.json` · 가상환경 · 캐시 |
-| `dashboard/pyproject.toml` | 파이썬 3.11 이상, `fastapi` · `uvicorn`(그 밖 흐름 · 문서 라이브러리는 각 기능 문서), 개발용 `pytest` · `httpx` |
-| `dashboard/app.py` | 화면 · 토큰 입장 · 요청 검사 · API |
-| `dashboard/turns.py` | `claude -p` 실행 · 이벤트 기록 · 시작 이벤트 검사 · 중지 · 재시작 정리 |
-| `dashboard/claude_settings.json` | 턴 설정의 바탕: 고정 거부(`permissions.deny`) · 모델 목록(`availableModels`). 훅 항목은 턴마다 코드가 더한다(4.1절) |
-| `dashboard/session_rules.md` | 매 턴 붙이는 공통 규칙(5.2절). 흐름 턴은 흐름 지침 파일로 바꿔 붙임(`docs/flows.md`, 조각 9) |
-| `dashboard/static/` | 빌드 없는 HTML · JS · CSS. 입장 화면 `enter.html` · `enter.js`(인라인 스크립트 금지라 스크립트도 파일), 본 화면 `index.html` · `main.js` · `main.css`, 구조 화면 `arch.js`(8절) |
-| `dashboard/tests/` | 가짜 claude(`fake_claude.py`) · `conftest.py` · 시험 파일(9절) |
+| `.gitignore` | `backend/var/` · `work/` · `projects/` · `ext/` · `deploy/*.local.*` · `CLAUDE.local.md` · `.claude/settings.local.json` · 가상환경 · 캐시 |
+| `backend/pyproject.toml` | 파이썬 3.11 이상, `fastapi` · `uvicorn`(그 밖 흐름 · 문서 라이브러리는 각 기능 문서), 개발용 `pytest` · `httpx` |
+| `backend/main.py` | `create_app`: 설정 읽기 -> 서비스 만들기 · 잇기 -> 요청 검사 · 화면 파일 · 라우터 9개 등록 |
+| `backend/app/api/` | 경로(`<도메인>_router.py`). 화면 `/` · 토큰 입장 `/enter`는 `auth_router.py` |
+| `backend/app/core/` | `config.py`(기본값 `DEFAULTS` · `config.json` 읽기와 검사 `load`) · `security.py`(토큰 · 쿠키 `Gate`, 요청 검사 · 보안 머리말 `Guard`) |
+| `backend/app/dependencies/` · `backend/app/schemas/` | `app.state`의 서비스를 경로에 주는 함수(`state.py`) · 요청 본문 모양(`<도메인>_schema.py`) |
+| `backend/app/services/turn_service.py` | `claude -p` 실행 · 이벤트 기록 · 시작 이벤트 검사 · 중지 · 재시작 정리 |
+| `backend/claude_settings.json` | 턴 설정의 바탕: 고정 거부(`permissions.deny`) · 모델 목록(`availableModels`). 훅 항목은 턴마다 코드가 더한다(4.1절) |
+| `backend/session_rules.md` | 매 턴 붙이는 공통 규칙(5.2절). 흐름 턴은 흐름 지침 파일로 바꿔 붙임(`docs/flows.md`, 조각 9) |
+| `frontend/static/` | 빌드 없는 HTML · JS · CSS. 입장 화면 `enter.html` · `enter.js`(인라인 스크립트 금지라 스크립트도 파일), 본 화면 `index.html` · `main.js` · `main.css`, 구조 화면 `arch.js`(8절) |
+| `backend/tests/` | 가짜 claude(`fake_claude.py`) · `conftest.py` · 시험 파일(9절) |
+| `frontend/tests/` | 화면 스크립트 시험(`*.test.mjs`, node 22 이상. `backend/tests/test_web.py`가 node가 있으면 같이 돌린다) |
 | `deploy/agent-dash.service` | 사용자 서비스 파일(계정 · uid 없음, 6.1절) |
 | `deploy/check_push.py` · `deploy/hooks/pre-push` | 푸시 전 검사(7절) |
 | `docs/usage.md` | 접속 · 배포 · 설정 · 토큰 교체 · 분실 대응(SSH 별칭만 표기) |
 
+- 코드와 문서의 `jobs.이름` 같은 짧은 이름은 import 별칭이다(`from app.services import job_service as jobs`)
 - PC 시험 가상환경은 저장소 밖 `%LOCALAPPDATA%\agent_dash\venv`(지워도 다시 만들 수 있음, 패키지 목록은 `docs/usage.md` "PC에서 시험 · 띄워 보기")
 - 화면 라이브러리(Preact · htm 등)는 쓰지 않고 순수 JS
-- `app.py`(웹 · 입장)와 `turns.py`(claude 실행 · 기록 · 검사)를 나눈 것은 턴 실행을 따로 시험하려고
+- 웹 쪽(`main.py` · `app/api/` · `app/core/`)과 `turn_service.py`(claude 실행 · 기록 · 검사)를 나눈 것은 턴 실행을 따로 시험하려고
 
 ## 2. 접속 · 입장 · 요청 검사
 
 ### 2.1 접속
 
-- uvicorn 프로세스 1개, `uvicorn app:create_app --factory`. GPU 서버에서는 `--uds dashboard/var/run/dash.sock`(`var` · `var/run` 700. 뜰 때 코드가 700으로 만들고 맞춘다: uvicorn은 소켓을 0o666으로 만들기 때문). 외부 포트는 열지 않는다
+- uvicorn 프로세스 1개, `backend/`에서 `uvicorn main:create_app --factory`. 실행 자료 폴더 `var`는 환경변수 `AGENT_DASH_VAR`, 없으면 `backend/var`. GPU 서버에서는 `--uds <저장소>/backend/var/run/dash.sock`(`var` · `var/run` 700. 뜰 때 코드가 700으로 만들고 맞춘다: uvicorn은 소켓을 0o666으로 만들기 때문). 외부 포트는 열지 않는다
 - PC 개발 때는 `127.0.0.1:8765`(`allowed_hosts`도 그 값으로), `var` 자리는 환경변수 `AGENT_DASH_VAR`로 바꾼다
 - PC 터널 · 폰 접속 주소와 별칭 설정은 `docs/usage.md` "접속(PC)" · "PC 터널 자동 유지"
 
@@ -146,7 +151,7 @@ claude -p --output-format stream-json --verbose --include-partial-messages
 
 ## 5. 고정 거부 · 공통 규칙 · 막는 슬래시
 
-### 5.1 고정 거부(`dashboard/claude_settings.json`)
+### 5.1 고정 거부(`backend/claude_settings.json`)
 
 - 공식 문서 문법: 절대 경로는 `//`, 홈은 `~/`, `Edit` 규칙은 Write도 막는다
 - 명령 모양으로 막는 규칙은 `/usr/bin/curl` · `sh -c` · `git -C . push`처럼 우회될 수 있는 실수 방지용이다. 경로 · 내용으로 보는 판단은 상황판 규칙(훅, `docs/rules.md` 조각 3)
@@ -155,18 +160,18 @@ claude -p --output-format stream-json --verbose --include-partial-messages
 | 묶음 | 막는 것 |
 |---|---|
 | 권한 · 프로세스 | `sudo`, 이름으로 프로세스 죽이기(`pkill` · `killall`), `crontab`, `systemctl` |
-| 키 · 비밀값 | `~/.ssh` 읽기 · 쓰기, `~/.claude/.credentials.json` · `~/.git-credentials` · `~/.netrc` · `~/.config/gh/` · 공용 `HF_HOME`의 토큰(`token` · `stored_tokens`) 읽기, 상황판 `dashboard/var/`(토큰 · 기록) 읽기 · 명령, API 키 파일(`keys/key*`) |
+| 키 · 비밀값 | `~/.ssh` 읽기 · 쓰기, `~/.claude/.credentials.json` · `~/.git-credentials` · `~/.netrc` · `~/.config/gh/` · 공용 `HF_HOME`의 토큰(`token` · `stored_tokens`) 읽기, 상황판 `backend/var/`(토큰 · 기록) 읽기 · 명령, API 키 파일(`keys/key*`) |
 | 다른 장비 | `ssh` · `scp` · `sftp` · `rsync` |
 | 공용 디스크 | `/mnt/data1` ~ `data4` 쓰기 · 삭제 · 이동, 공용 `HF_HOME` 삭제 · 이동 |
 | 예전 생성 코드 | 저장소 밖 생성 코드(config `m3d_src`)의 `mann3d.py` · `mk_jobs.py` 수정 |
-| 상황판 자신 | `dashboard/` · `deploy/` · `tools/` · `ext/` 수정(`ext/` 삭제 · 이동도), 흐름의 `hooks.json` · 지침 `.md` · `ui/` · 파이썬 파일 수정과 그 이름이 든 명령, 저장소 안 `.claude/` · `.mcp.json`, `claude_settings` · `session_rules` · `hook_gate`가 든 명령(셸로 설정을 고쳐 다음 턴부터 바꾸는 길), 사용자 서비스 파일(`~/.config/systemd/user/`), `~/.claude/settings.json` · `~/.claude.json` 수정 |
+| 상황판 자신 | `backend/` · `frontend/` · `deploy/` · `tools/` · `ext/` 수정(`ext/` 삭제 · 이동도), 흐름의 `hooks.json` · 지침 `.md` · `ui/` · 파이썬 파일 수정과 그 이름이 든 명령, 저장소 안 `.claude/` · `.mcp.json`, `claude_settings` · `session_rules` · `hook_gate`가 든 명령(셸로 설정을 고쳐 다음 턴부터 바꾸는 길), 사용자 서비스 파일(`~/.config/systemd/user/`), `~/.claude/settings.json` · `~/.claude.json` 수정 |
 | GPU · 환경 | `CUDA_VISIBLE_DEVICES`가 든 명령(이미 0으로 걸려 있어 바꿀 일이 없다), `env -i` · `env --ignore-environment`, `systemd-run` |
 | 도구 이름 | `Monitor`, `RemoteTrigger` · `CronCreate` · `ScheduleWakeup` · `Workflow` · `PublishPlugin` · `PushNotification` · `SendMessage` · `ShareOnboardingGuide`(5.4절 나) |
 
 - `kill <PID>` · `git push` · `git clone` · 내려받기(`curl` · `wget` · `pip install` · `uv add` · `npx` · `hf` 등) · 등록하지 않은 폴더에 쓰기 · GPU 번호 바꾸기는 켜고 끄는 상황판 규칙이 막는다(`docs/rules.md` 조각 3). 그 규칙의 시험 `test_gate.py`의 `SHAPES`는 조각 1의 고정 거부가 막던 모양(그때 옮긴 거부 규칙 21줄의 `kill` · `git push` · 내려받기 모양)으로, 반드시 걸려야 한다
 - `availableModels`(`sonnet` · `opus` · `haiku`): 값은 읽히지만 `--model`을 막지 못한다(실측 15번 C15). 모델 허용 목록이 아니라 모델 목록이며, 모델은 시작 이벤트 검사(4.4절)가 막는다. 하위 에이전트 · 스킬에 듣는지는 미실측
 
-### 5.2 공통 규칙(`dashboard/session_rules.md`)
+### 5.2 공통 규칙(`backend/session_rules.md`)
 
 - 답은 한국어로, 결론부터 짧게
 - 되묻는 창이 없다: 확인이 필요한 일(내려받기 · 푸시 · 삭제 · 서비스 재시작 · 설정 변경 · 유료 API)은 하지 말고 답 끝에 질문으로
@@ -202,6 +207,7 @@ claude -p --output-format stream-json --verbose --include-partial-messages
 
 - `~/.config/systemd/user/`에 복사해 쓴다(절차 `docs/usage.md` "처음 배치" · "이후 배포"). 경로는 `/mnt/data0/agent-dash`, 다른 자리에 두면 이 파일의 경로만 맞춘다(고정 거부 규칙은 턴을 띄울 때 실제 자리로 바꿔 넣음)
 - `--no-access-log`: 주소에 실린 자료 글이 시스템 저널에 남지 않게 uvicorn 접근 기록을 끈다
+- 도는 자리 `backend/`(`WorkingDirectory`), 가상환경 `backend/.venv`, 실행 자료 `backend/var`(소켓 `backend/var/run/dash.sock`)
 - `KillMode=process`: 서비스를 멈춰도 세션이 띄운 장기 작업(학습 등)은 살려 둔다(실측 11번)
 - `UMask=0077` · `Restart=on-failure`(`RestartSec=5`) · `PYTHONUNBUFFERED=1`
 - 세션 명령이 `uv` · `claude`를 찾게 `PATH`에 `~/.local/bin`을 넣는다
@@ -236,7 +242,7 @@ claude -p --output-format stream-json --verbose --include-partial-messages
 - 찾으면 커밋 · 위치 · 종류만 출력하고(찾은 값도, 걸리는 이름도 출력하지 않음) 종료 코드 1
 - 걸리는 것 · 설치 · 범위는 `docs/usage.md` "푸시 전 검사", 훅 · 막는 모양 · 못 막는 것은 `docs/rules.md`(조각 35)
 
-## 8. 구조 화면(`dashboard/static/arch.js`, 조각 28)
+## 8. 구조 화면(`frontend/static/arch.js`, 조각 28)
 
 - 목표: 구조 화면의 글 가운데 실제와 다른 것만 다시 쓴다
 - 노드 · 칸 글은 고정 표 `DATA`, [열기] 행선지는 `SUB_OPEN`. 글은 지금 코드에 맞춘다
@@ -254,7 +260,7 @@ claude -p --output-format stream-json --verbose --include-partial-messages
 | PPT 변환 · 검사 | 입력 | 목차 · 초안(md) · 서식 또는 분위기 | 서식이 없으면 분위기 서식(`style.py`, 조각 20) |
 
 - 이전 · 다음: 실제 차례(`gen.py` `one()`: 그리기 -> 사람 고르기 · 검사(탈락이면 시드만 바꿔 다시) -> 붙이기 · 후처리 · 상자 -> 갤러리 판정)대로 이미지 생성 -> 자동 검사 -> 붙이기 · 라벨 -> 승인 -> 데이터셋
-- 시험 `test_ui_arch.py` `test_arch_links_and_paths`: 이전 · 다음이 있는 노드를 가리키고 서로 맞물린다(여럿이 한 노드로 모이는 것은 됨), 글 속 저장소 경로(`dashboard/` · `tools/` · `workflows/`)는 있는 파일
+- 시험 `test_ui_arch.py` `test_arch_links_and_paths`: 이전 · 다음이 있는 노드를 가리키고 서로 맞물린다(여럿이 한 노드로 모이는 것은 됨), 글 속 저장소 경로(`backend/` · `frontend/` · `tools/` · `workflows/`)는 있는 파일
 
 ### 8.2 상세 칸 줄
 
@@ -266,7 +272,7 @@ claude -p --output-format stream-json --verbose --include-partial-messages
 
 ### 9.1 가짜 claude · 범위
 
-- 시험은 가짜 claude(`tests/fake_claude.py`)로만 돈다. 받은 인자 · 환경변수를 파일에 적고 정해진 stream-json을 낸다. 지연 · 오류 종료 · 미로그인 · 다른 인증 출처 · `result` 뒤 대기 · 대화를 못 찾는 `--resume` · 잘린 이모지 · 시작 이벤트 없음 · UUID가 아닌 대화 ID · 시작 뒤 SIGINT 등을 흉내 낸다(모드 목록은 그 파일 머리말)
+- 시험은 가짜 claude(`backend/tests/fake_claude.py`)로만 돈다. 받은 인자 · 환경변수를 파일에 적고 정해진 stream-json을 낸다. 지연 · 오류 종료 · 미로그인 · 다른 인증 출처 · `result` 뒤 대기 · 대화를 못 찾는 `--resume` · 잘린 이모지 · 시작 이벤트 없음 · UUID가 아닌 대화 ID · 시작 뒤 SIGINT 등을 흉내 낸다(모드 목록은 그 파일 머리말)
 - 확인하는 것(서버 · 턴, `test_web.py` · `test_turns.py`)
   - 입장: 토큰 없음 · 틀림(잠그지 않고 늦춤) · 만료 · 위조 쿠키 거절, 맞는 토큰이면 쿠키 발급 · 첫 화면에서 다시 발급, 토큰을 바꾸면 쿠키 무효
   - 요청 검사: 다른 `Host` · 다른 `Origin` 거절, 큰 본문 413, 깨진 유니코드는 500이 아니라 422, 응답 머리말 · 캐시 머리말, websocket 닫기
@@ -293,7 +299,7 @@ claude -p --output-format stream-json --verbose --include-partial-messages
 - 새 화면 시험은 그 화면 파일에 더한다. 시험 파일끼리 import하지 않고 공용 읽기는 `static_text.py`
 - `test_web.py`의 단언 규약
   - 경로 표(`test_route_table_needs_cookie_and_origin`): 모든 `/api` 경로(새 경로도 저절로)가 쿠키 없이 401, 쿠키만 있고 Origin이 없는 쓰기는 403. 경로 칸 값은 `re.sub` 한 줄(모르는 칸은 `a`). 경로 수 · '있다' 목록은 두지 않고(목록 경로는 모두 다른 시험 파일이 부름), '`/api/uploads/{name}` 없음'만 남김
-  - node 시험: `tests/*.test.mjs` 전부(node 22 이상, 없으면 건너뜀 표시)
+  - node 시험: `frontend/tests/*.test.mjs` 전부(node 22 이상, 없으면 건너뜀 표시)
   - 보안 시험(`test_static_files_are_safe`): 보안 규칙만 + import는 `/static/<있는 파일>.js`만: `import … from "…"`, 동적 `import()`는 그 글자거나 그 글자만 담은 같은 파일의 const 표(`import(PANE[want])` 꼴), 부수 import 없음(줄 전체 주석 속 낱말은 세지 않음). 화면별 id · 모듈 단언은 `test_ui_shell.py` `test_shell_ids_and_modules` · `test_ui_design.py` `test_design_ids_and_modules` · `test_ui_docs.py` `test_docs_modules`
   - JS id(`test_js_ids_in_html`): 정적 JS가 글자로 찾는 id(`$("…")` · `getElementById("…")`)는 `index.html`(enter.js는 `enter.html`)에 있다. node 가짜 DOM은 모르는 id도 만들어 줘서 못 잡는 것을 막는다
 - dialog 수는 Design 구획 안에서만 센다(다른 구획에 dialog를 늘려도 Design 시험은 통과), 본문 여백 · 폭 상한은 `test_ui_shell.py` `test_view_edges`

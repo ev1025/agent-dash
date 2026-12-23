@@ -3,7 +3,7 @@
 사람 자세를 3D로 그려 깊이 · 실루엣 · 관절 17점 · 상자를 내는 엔진(엔진 나 = Blender + CC0 인체, 엔진 가 = 외부 코드 `mann3d.py`)과, Design > Yolo Detect의 자세 기록 · 자세 목록 · 자세 칸 관절 줄. 조건 카드 · 생성 · 판정은 `docs/yolo_detect.md`(조각 7 · 16) · `docs/gen2d.md`(조각 10 · 15)
 
 - 엔진 가에는 이 저장소에 없는 별도 생성 코드(config `m3d_src` 폴더의 `mann3d.py` · `mk_jobs.py`)가 있어야 한다. `m3d_src`를 비워 두면 `m3d_preview` · `m3d_batch`가 등록되지 않을 뿐이고, 합성 화면이 쓰는 엔진 나(Blender)는 그대로 돈다(2D 생성은 꺼짐, `docs/gen2d.md`)
-- 코드: `tools/design/3d/image/blender/`(엔진 나: `kin.py` · `render.py` · `run.py` · `batch.py` · `lift.py` · `ASSETS.md`), `tools/design/3d/image/mann3d/`(엔진 가: `render_preview.py` · `render_batch.py`), `dashboard/jobs.py`(등록표 `BODY` · `BODY_BATCH` · `M3D` · `M3D_BATCH`), `dashboard/synth.py`(띄워 둔 엔진 `Engine` · 자세 기록 · 목록 · 묶음 시작), `dashboard/static/synth.js` · `pose.js` · `index.html` · `main.css`(화면)
+- 코드: `tools/design/3d/image/blender/`(엔진 나: `kin.py` · `render.py` · `run.py` · `batch.py` · `lift.py` · `ASSETS.md`), `tools/design/3d/image/mann3d/`(엔진 가: `render_preview.py` · `render_batch.py`), `backend/app/services/job_service.py`(등록표 `BODY` · `BODY_BATCH` · `M3D` · `M3D_BATCH`), `backend/app/services/synth_service.py`(띄워 둔 엔진 `Engine` · 자세 기록 · 목록 · 묶음 시작), `frontend/static/synth.js` · `pose.js` · `index.html` · `main.css`(화면)
 - 상황판은 엔진 스크립트를 경로로 실행만 하고 import 하지 않는다. GPU를 쓰지 않는다(CPU 렌더, Claude 호출 없음)
 
 ## 1. 엔진 · 등록 · config
@@ -462,11 +462,11 @@
 | 결과에 서버 경로가 섞임 | 결과 줄 · 그림 · 목록에 `m3d_src` · Blender · 모델 경로를 넣지 않음(커밋 · sha256 · 파일 이름만). `job.json`에는 들어가지만 목록 · 요약에 안 나옴. 종료 1 트레이스백 · bwrap 문구(stderr 끝 4000자, 화면 기록)에는 경로가 보일 수 있음 |
 | 묶음 도중 상황판 재시작 | '중단됨', 반쯤 쓴 `out/`는 그대로(다시 하려면 새 묶음) |
 
-- 권한이 느는 것은 아님: 세션 셸은 이미 사용자 권한이고 도구는 bwrap 안에서 더 좁게 돈다. 세션은 `dashboard/var` 읽기 거부라 결과를 못 읽는다
+- 권한이 느는 것은 아님: 세션 셸은 이미 사용자 권한이고 도구는 bwrap 안에서 더 좁게 돈다. 세션은 `backend/var` 읽기 거부라 결과를 못 읽는다
 
 ## 10. 시험
 
-- 실제 claude · GPU를 쓰지 않는다. 가짜 엔진은 `tests/fake_body.py`(엔진 나, 미리보기 · 묶음)
+- 실제 claude · GPU를 쓰지 않는다. 가짜 엔진은 `backend/tests/fake_body.py`(엔진 나, 미리보기 · 묶음)
 - 환경변수가 있을 때만 도는 갈래(없으면 건너뜀 표시)
   - `AGENT_DASH_M3D_PY`(numpy · cv2 파이썬): `kin.py` 자체 시험 · 등록표 범위 = kin 범위 · `lift.py` 시험
   - `+ AGENT_DASH_M3D_SRC`(외부 코드 폴더): `test_m3d.py` · `test_batch.py` 실제 mann3d

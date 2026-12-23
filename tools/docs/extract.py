@@ -4,7 +4,7 @@
 출력: JSON 한 줄 {"text": Claude에 줄 글, "marks": [{"word", "part", "around"}]}. 실패는 종료 코드 1(이유는 stderr)
 - 상황판이 짧은 자식 프로세스로 부른다(시간 상한은 부르는 쪽, 메모리 상한 · nice는 리눅스에서 여기서 건다)
 - XML은 해석하지 않는다(정규식만: 개체 확장 없음). zip은 항목 수 · 푼 크기 합 상한
-- marks()는 상황판(public_docs.py)이 경로로 불러 요청 · 의견 · 목차 · 초안 검사에도 쓴다
+- marks()는 상황판(public_docs_service.py)이 경로로 불러 요청 · 의견 · 목차 · 초안 검사에도 쓴다
 """
 import html
 import json

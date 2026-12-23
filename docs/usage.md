@@ -2,7 +2,8 @@
 
 - 처음이면 "처음 배치(GPU 서버)"를 먼저 하고 접속으로 온다. 서버 없이 띄워 보기만 하려면 `README.md` 6.1절을 본다
 - 상황판은 이 대시보드, 조각 N 은 개발 단위 번호다. 그 밖의 말은 `README.md` 1장의 접힌 표에 있다
-- GPU 서버의 사용자 서비스(uvicorn 프로세스 1개)가 유닉스 소켓 `dashboard/var/run/dash.sock`에서 받는다. 외부 포트는 열지 않는다
+- GPU 서버의 사용자 서비스(uvicorn 프로세스 1개)가 유닉스 소켓 `backend/var/run/dash.sock`에서 받는다. 외부 포트는 열지 않는다
+- 코드는 `backend/`(서버) · `frontend/`(화면)에 있고, 실행 자료(`var`)는 `backend/var`다(다른 자리에 두려면 환경변수 `AGENT_DASH_VAR`)
 - SSH 터널로만 쓴다(https 프록시 뒤에 두는 것은 지원하지 않는다)
 - 저장소에는 서버 주소 · 포트 · 계정을 적지 않는다. 아래 `<...>`는 PC의 SSH 설정에만 넣는다
 
@@ -17,7 +18,7 @@
      User <계정>
      IdentityFile ~/.ssh/id_ed25519
      IdentitiesOnly yes
-     LocalForward 127.0.0.1:1025 /mnt/data0/agent-dash/dashboard/var/run/dash.sock
+     LocalForward 127.0.0.1:1025 /mnt/data0/agent-dash/backend/var/run/dash.sock
      ExitOnForwardFailure yes
      ServerAliveInterval 30
    ```
@@ -26,7 +27,7 @@
 3. 브라우저에서 `http://agentdash.localhost:1025`(휴대폰은 아래 "접속(휴대폰)") -> 처음 한 번 접속 토큰 입력(브라우저가 400일 기억하고, 첫 화면을 열 때마다 다시 400일로 늘어나 쓰는 동안은 만료되지 않음. 무효로 하려면 아래 "토큰 교체"). `localhost`로는 열리지 않는다
    - 상황판 전용 이름인 까닭: 쿠키는 포트를 가리지 않아 `127.0.0.1`로 받은 입장 쿠키가 PC의 다른 터널에도 실려 간다. 크롬은 `*.localhost`를 이 PC의 루프백으로 풀고, 쿠키는 그 이름에만 간다. 한계: 루프백에는 `::1`도 있어 다른 프로그램이 `[::1]:1025`를 잡으면 그쪽으로 갈 수 있다(터널은 `127.0.0.1`만 잡음)
    - 옛 주소 `http://127.0.0.1:1025`로 열면 새 이름의 같은 경로로 넘어가고 그 자리의 옛 입장 쿠키는 지워진다(새 이름에서 토큰을 한 번 다시 넣는다)
-   - 토큰 보기: `ssh -o ClearAllForwardings=yes agent-dash cat /mnt/data0/agent-dash/dashboard/var/token`
+   - 토큰 보기: `ssh -o ClearAllForwardings=yes agent-dash cat /mnt/data0/agent-dash/backend/var/token`
    - 틀리면 잠그지 않고 응답만 1초 늦춘다(다른 프로그램이 일부러 틀려 막지 못하게)
 
 ## 접속(휴대폰)
@@ -38,7 +39,7 @@
    restrict,port-forwarding,command="/bin/false" ssh-ed25519 <휴대폰 공개 키> <알아볼 이름>
    ```
 
-3. 휴대폰 `~/.ssh/config`에 PC와 같은 별칭을 두고 포워딩 줄만 `LocalForward 127.0.0.1:8000 /mnt/data0/agent-dash/dashboard/var/run/dash.sock`으로 적는다
+3. 휴대폰 `~/.ssh/config`에 PC와 같은 별칭을 두고 포워딩 줄만 `LocalForward 127.0.0.1:8000 /mnt/data0/agent-dash/backend/var/run/dash.sock`으로 적는다
 4. `ssh -N agent-dash`를 켜 둔 채 휴대폰 브라우저에서 `http://127.0.0.1:8000`을 열고 접속 토큰을 넣는다
 5. 휴대폰을 잃어버리면 서버 `authorized_keys`에서 그 줄을 지우고 토큰을 바꾼다(아래 "토큰 교체 · 분실")
 
@@ -63,31 +64,31 @@
 
 1. 비공개 포크로 쓸 때만: 배포 키(그 저장소만 읽는 키)를 만들어 GitHub 저장소의 Deploy keys에 등록
 2. `git clone https://github.com/ev1025/agent-dash.git /mnt/data0/agent-dash`
-   - 다른 자리에 두면 `deploy/agent-dash.service`의 경로 두 줄을 맞춘다(PC · 휴대폰의 `LocalForward` 소켓 경로도 그 자리로). 고정 거부 규칙(`dashboard/claude_settings.json`)의 `/mnt/data0/agent-dash`는 턴을 띄울 때 실제 자리로 바꿔 넣으므로 고칠 것이 없다
-3. `cd dashboard && uv sync && uv run pytest`(리눅스에서만 도는 시험 포함)
+   - 다른 자리에 두면 `deploy/agent-dash.service`의 경로 두 줄을 맞춘다(PC · 휴대폰의 `LocalForward` 소켓 경로도 그 자리로). 고정 거부 규칙(`backend/claude_settings.json`)의 `/mnt/data0/agent-dash`는 턴을 띄울 때 실제 자리로 바꿔 넣으므로 고칠 것이 없다
+3. `cd backend && uv sync && uv run pytest`(리눅스에서만 도는 시험 포함)
 4. 서비스: `mkdir -p ~/.config/systemd/user` -> `cp ../deploy/agent-dash.service ~/.config/systemd/user/` -> `systemctl --user daemon-reload` -> `systemctl --user enable --now agent-dash` -> `loginctl enable-linger`
    - 서비스는 uvicorn 접근 기록을 끈다(`--no-access-log`): 주소에 실린 자료 글이 시스템 저널에 남지 않게
 5. 확인
    - `stat -c %a var var/run`이 `700`, `getfacl var/run`에 다른 사용자 권한이 없다
    - `systemctl --user status agent-dash`, 모든 SSH를 끊었다 다시 접속해도 서비스가 살아 있다
-   - 막는 명령 목록(`dashboard/claude_settings.json`)의 항목이 실제로 막힌다
+   - 막는 명령 목록(`backend/claude_settings.json`)의 항목이 실제로 막힌다
    - 세션 명령의 PATH가 터미널과 크게 다르지 않다(다르면 서비스 파일의 `Environment=PATH` 수정)
 6. 토큰을 확인하고 PC에서 접속(위)
 
 ## 이후 배포
 
 1. 도는 턴 · 작업 · 흐름이 없는지 확인: 왼쪽 메뉴의 표시(Chat · 작업 `실행중 n`, Design · Docs `실행중` · `승인 대기`)와 `systemctl --user status agent-dash` · `systemctl --user status 'run-*.scope'`(3D 엔진 · 작업은 이쪽 묶음, 조각 25)의 프로세스 목록을 보여 주고 확인받는다(승인 대기는 재시작해도 그대로, 목록의 `claude -p /usage`는 머리줄 한도용 약 2초짜리라 도는 턴이 아님)
-2. `git pull` -> `cd dashboard && uv sync && uv run pytest`
+2. `git pull` -> `cd backend && uv sync && uv run pytest`
    - 시험 앞뒤로 `git rev-parse HEAD`가 같은지 확인한다. 클론 하나를 여러 세션이 받아서, 시험이 도는 중에 다른 세션이 `git pull` 하면 그 커밋이 바꾼 시험만 실패로 나온다(시험 코드는 옛 것, 디스크는 새 것). 달라졌으면 다시 돌린다
 3. `systemctl --user restart agent-dash`(진행 중이던 턴 · 작업 · 흐름 실행은 "중단됨"으로 남는다. 세션이 띄운 장기 작업은 살고, 작업 칸의 도구는 끝난다. 흐름은 [이어 하기]로 멈춘 단계부터)
 4. 문제가 있으면 직전 커밋으로 되돌리고 다시 시작
 
 ## 토큰 교체 · 분실
 
-- 토큰 교체: `rm dashboard/var/token` -> 서비스 재시작 -> 새 토큰이 생긴다. 이전에 받은 쿠키는 모두 무효
+- 토큰 교체: `rm backend/var/token` -> 서비스 재시작 -> 새 토큰이 생긴다. 이전에 받은 쿠키는 모두 무효
 - PC · 폰을 잃어버리면: 토큰 교체, 서버 `~/.ssh/authorized_keys`에서 그 기기의 키 줄 삭제, 배포 키를 쓰면 필요할 때 폐기
 
-## 설정(`dashboard/var/config.json`, 없으면 기본값)
+## 설정(`backend/var/config.json`, 없으면 기본값)
 
 - 뜰 때만 읽는다. 바꾼 뒤 `systemctl --user restart agent-dash`(재시작은 확인받음). 형식이 틀리면 뜨지 않는다(목록 칸은 비지 않은 문자열 목록, `work_dirs`는 절대 경로, 시간 칸은 0 이상의 숫자, `key_daily_usd`는 `null` 또는 0 이상의 유한한 수)
 
@@ -137,10 +138,10 @@
 - 흐름 턴은 시작할 때 고른 과금으로 돈다(기본 구독, 조각 69): Docs 작성창의 장 · 쪽 수 옆에서 고르고, API 키면 [실행]에서 오늘 쓴 돈(상한을 두었으면 상한도)을 확인한다. 도중에는 바꾸지 않고, 흐름 세션에서 과금을 바꿔도 다음 단계가 그 실행의 과금으로 되돌린다. 상한에 닿으면 그 단계가 멈추고 [이어 하기]로 다시 돈다
 - 키 세션은 목록에 "· API", 대화 머리에 "API 키 1", 끝난 턴 줄에 비용이 보인다(중지 · 실패한 턴은 끝 줄에 그 턴의 합). 비용은 Claude Code의 추정값(`costUSD`)이라 청구액과 다를 수 있다
 - 키 넣기(GPU 서버, 사용자가 할 일. 저장소 · 화면 · 기록 · 셸 기록에 키 값을 남기지 않는다)
-  1. 저장소에서 `mkdir -m 700 dashboard/var/keys`
-  2. PC에서 옮길 때: `scp <PC의 키 파일> <별칭>:<저장소>/dashboard/var/keys/key1`(키 2는 `key2`). 서버에서 붙여 넣을 때: `(umask 077; cat > dashboard/var/keys/key1)` -> 붙여 넣기 -> Enter -> Ctrl+D(`echo`로 쓰지 않는다)
-  3. `chmod 700 dashboard/var/keys && chmod 600 dashboard/var/keys/key*`
-  4. 값을 보지 않고 대조: 양쪽에서 앞뒤 공백을 뺀 내용의 SHA-256을 비교한다(helper가 내는 값과 같은 기준이라 끝 줄바꿈 · CRLF 차이에 흔들리지 않음). 서버 `python3 -c "import hashlib,pathlib,sys;print(hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes().strip()).hexdigest())" dashboard/var/keys/key1`, PC는 같은 한 줄에 PC 키 파일 경로
+  1. 저장소에서 `mkdir -m 700 backend/var/keys`
+  2. PC에서 옮길 때: `scp <PC의 키 파일> <별칭>:<저장소>/backend/var/keys/key1`(키 2는 `key2`). 서버에서 붙여 넣을 때: `(umask 077; cat > backend/var/keys/key1)` -> 붙여 넣기 -> Enter -> Ctrl+D(`echo`로 쓰지 않는다)
+  3. `chmod 700 backend/var/keys && chmod 600 backend/var/keys/key*`
+  4. 값을 보지 않고 대조: 양쪽에서 앞뒤 공백을 뺀 내용의 SHA-256을 비교한다(helper가 내는 값과 같은 기준이라 끝 줄바꿈 · CRLF 차이에 흔들리지 않음). 서버 `python3 -c "import hashlib,pathlib,sys;print(hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes().strip()).hexdigest())" backend/var/keys/key1`, PC는 같은 한 줄에 PC 키 파일 경로
   - 파일 하나에 키 한 줄(앞뒤 공백 · 줄바꿈은 무시. 영숫자 · `-` · `_` 밖의 글자(이름표 · 따옴표 · BOM · 가운데 공백)가 있으면 503). 턴마다 읽으므로 재시작은 필요 없다
 - 거절: 키 파일이 없거나 비었거나 꼴이 다르거나 권한이 700 · 600보다 넓으면 503, 그 키의 오늘 쓴 돈이 `key_daily_usd` 이상이면(상한을 두었을 때만) 429(한국 시간 자정에 풀림). `var/key_usage.json`을 읽지 못하면 키 세션 턴만 503(지우면 두 키 모두 오늘 쓴 돈이 0부터라 상한이 다시 열린다. 고칠 수 있으면 JSON만 바로잡는다). 키 턴의 claude가 도는 동안 기록 · 장부를 쓰지 못하면(디스크 가득 · 권한) 그 턴은 실패하고 상황판을 다시 띄울 때까지 키 턴 503(그 비용은 장부에 빠져 있을 수 있다)
 - 상한을 두면(`key_daily_usd`) 턴을 시작할 때와 백그라운드 뒤 이어진 턴이 시작할 때 본다(넘었으면 이어진 턴을 멈춤). 키 턴마다 claude에 그때 남은 상한을 `--max-budget-usd`로 줘 한 턴 지출을 막는다(응답 하나 · 돌던 하위 에이전트만큼은 넘을 수 있음. 닿으면 백그라운드 명령 · 하위 에이전트를 기다리지 않고 끝나 그 일이 끊길 수 있음. 실제 동작은 배치 때 확인). 같은 키를 고른 세션 둘이 함께 돌면 남은 상한의 두 배까지 쓸 수 있다
@@ -150,13 +151,13 @@
 
 ## 상황판 규칙 · 차단 기록
 
-- Claude · Antigravity가 도구를 쓰기 직전마다 훅(`dashboard/hook_gate.py`)이 상황판에 묻고, 상황판이 규칙을 보고 허용 · 막힘을 답한다. 상황판이 꺼졌거나 3초 안에 답하지 않거나 훅이 실패하면 막힌다
+- Claude · Antigravity가 도구를 쓰기 직전마다 훅(`backend/hook_gate.py`)이 상황판에 묻고, 상황판이 규칙을 보고 허용 · 막힘을 답한다. 상황판이 꺼졌거나 3초 안에 답하지 않거나 훅이 실패하면 막힌다
   - 훅 문의는 같은 서비스가 여는 유닉스 소켓 `var/run/hook.sock`(600)으로 받는다. Claude 턴마다 `var/run/settings-<표지>.json`(저장소 `claude_settings.json` + 훅 항목)을 만들어 `--settings`로 넘기고, Antigravity(`agy`) 턴마다 `var/run/agy-settings-<표지>.json`(`action(target)` 거부 목록)과 작업 폴더 `<work_dir>/.agents/hooks.json`(`agent_dash_gate`: `hook_gate.py --agy`, 환경변수로 주소 · 표지 · 지침 전달)을 쓴 뒤 턴 설정 파일은 턴이 끝나면 지운다
-- 켜고 끄는 규칙 10개(기본 모두 켬, 정의는 `dashboard/policy.py`의 `RULES`)
-  - `git push` / 내려받기 · 설치(`curl` · `wget` · `pip install` · `uv add` · `uv sync` · `npm install` · `git clone` · `fetch` · `pull` · `hf` 등) / `kill` / 등록 안 된 폴더에 파일 도구로 쓰기 / 유료 API를 부르는 스크립트 실행 / `.env` 읽기(`cat .env*` 같은 글롭도) / 세션 안에서 claude · agy 띄우기(옵션 없는 `claude '글'`도) / 막은 슬래시 명령을 Skill 도구로 부르기 / 읽기만 하는 공용 디스크(`/mnt/data1` ~ `/mnt/data4`, `dashboard/policy.py`의 `DATA_RO`)가 대상인 셸 쓰기(리다이렉트 · `cp` · `mv` · `rm` · `unlink` · `tee` · `mkdir` · `sed -i` · `dd of=` · `find -delete` · `find -exec` · `xargs` · `cd` 뒤 상대 경로 · `bash -c` · `$( )` · 셸로 보내는 here-doc 안, `$HF_HOME` 등 환경변수는 풀어서) / 0이 아닌 GPU 지정(명령 · here-doc과 실행하는 스크립트 · 노트북의 `CUDA_VISIBLE_DEVICES` 대입 · 지우기 · `device=1` · `device_ids` · `--device 1` · `--gpu 1` · `cuda:1` · `.cuda(1)`, 조각 48)
+- 켜고 끄는 규칙 10개(기본 모두 켬, 정의는 `backend/app/services/policy_service.py`의 `RULES`)
+  - `git push` / 내려받기 · 설치(`curl` · `wget` · `pip install` · `uv add` · `uv sync` · `npm install` · `git clone` · `fetch` · `pull` · `hf` 등) / `kill` / 등록 안 된 폴더에 파일 도구로 쓰기 / 유료 API를 부르는 스크립트 실행 / `.env` 읽기(`cat .env*` 같은 글롭도) / 세션 안에서 claude · agy 띄우기(옵션 없는 `claude '글'`도) / 막은 슬래시 명령을 Skill 도구로 부르기 / 읽기만 하는 공용 디스크(`/mnt/data1` ~ `/mnt/data4`, `backend/app/services/policy_service.py`의 `DATA_RO`)가 대상인 셸 쓰기(리다이렉트 · `cp` · `mv` · `rm` · `unlink` · `tee` · `mkdir` · `sed -i` · `dd of=` · `find -delete` · `find -exec` · `xargs` · `cd` 뒤 상대 경로 · `bash -c` · `$( )` · 셸로 보내는 here-doc 안, `$HF_HOME` 등 환경변수는 풀어서) / 0이 아닌 GPU 지정(명령 · here-doc과 실행하는 스크립트 · 노트북의 `CUDA_VISIBLE_DEVICES` 대입 · 지우기 · `device=1` · `device_ids` · `--device 1` · `--gpu 1` · `cuda:1` · `.cuda(1)`, 조각 48)
   - Antigravity 턴에서 도구 표(`turns.AGY_TOOL_MAP`)와 읽기 허용 목록(`AGY_READS`, 지금 비어 있음)에 없는 도구는 '모르는 도구'로 막는다(켜고 끄기 없음, 조각 48. 표의 도구라도 대상 칸(명령 · 파일)이 없거나 이름이 다른 칸 둘이 다른 값이면 '입력 모양 검사'로 막는다)
   - 화면 왼쪽 메뉴 "규칙"에서 끄고 켠다(끌 때 확인 창). 모든 세션의 다음 도구 호출부터 적용되고, 꺼진 규칙은 화면 위 경고 줄 "꺼진 규칙: …"으로 남는다. 바꾼 기록은 `var/dash.sqlite`에 남고 재시작해도 그대로
-- 고정 규칙 82개(`dashboard/claude_settings.json`의 거부 규칙)는 화면에 보이지 않는다(`GET /api/rules`의 `fixed`). 적힌 저장소 자리는 턴을 띄울 때 실제 자리로 바꾸고, `AGENT_DASH_VAR`로 상태 폴더를 옮겼으면 그 폴더의 읽기 · 고치기 거부를 더한다. 바꾸려면 저장소에서 고쳐 배포
+- 고정 규칙 83개(`backend/claude_settings.json`의 거부 규칙)는 화면에 보이지 않는다(`GET /api/rules`의 `fixed`). 적힌 저장소 자리는 턴을 띄울 때 실제 자리로 바꾸고, `AGENT_DASH_VAR`로 상태 폴더를 옮겼으면 그 폴더의 읽기 · 고치기 거부를 더한다. 바꾸려면 저장소에서 고쳐 배포
 - 흐름 규칙(`workflows/<흐름>/hooks.json`, 조각 7 · 11): 그 흐름의 턴에만 붙고 늘 켜져 있다(켜고 끄기 없음, 규칙 API로 끄면 404). 화면은 규칙 파일이 고장 났을 때만 빨간 줄로 알린다
   - 붙는 턴: 흐름 세션(흐름 실행이 만든 세션)의 턴, 작업 폴더가 `workflows/<흐름>/` 안인 세션의 턴. 전체 규칙 다음에 보고 하나라도 막으면 막는다. 이 턴들의 등록 폴더(`write_outside`)는 그 세션의 작업 폴더 하나
   - 칸은 켜고 끄는 규칙과 같고(`id` · `name` · `tools` · `words` · `check` · `why`) `check`마다 칸이 하나 붙는다(`protect`: `paths`, `only`: `allow`). `tools`의 `"*"`는 모든 도구. `id`는 전체 규칙 · 다른 흐름과 겹치지 않게
@@ -173,7 +174,7 @@
 ## 작업(긴 작업 실행기)
 
 - 화면 왼쪽 메뉴 "작업": 작업 목록 -> 고르면 진행 막대 · 기록 -> 끝나면 결과 파일 보기 · 내려받기. 도는 동안 [취소]. 시작하는 칸은 없다(시작은 Yolo Detect · Docs 화면이나 `POST /api/jobs`)
-- 도구는 `dashboard/jobs.py`의 등록표(코드의 `TOOLS` + config로 켜는 `m3d_preview` · `m3d_batch` · `body_preview` · `body_batch`)에 있는 것만 돈다. 묶음(`m3d_batch` · `body_batch`)은 작업 칸 목록에 없고 Yolo Detect 조건 카드로만 시작한다(`POST /api/jobs`는 400. 합성 탭은 `body_batch`만 씀). 늘리거나 고치려면 저장소에서 고쳐 배포한다(상황판 세션은 거부 규칙으로 `tools/`를 고치지 못함)
+- 도구는 `backend/app/services/job_service.py`의 등록표(코드의 `TOOLS` + config로 켜는 `m3d_preview` · `m3d_batch` · `body_preview` · `body_batch`)에 있는 것만 돈다. 묶음(`m3d_batch` · `body_batch`)은 작업 칸 목록에 없고 Yolo Detect 조건 카드로만 시작한다(`POST /api/jobs`는 400. 합성 탭은 `body_batch`만 씀). 늘리거나 고치려면 저장소에서 고쳐 배포한다(상황판 세션은 거부 규칙으로 `tools/`를 고치지 못함)
 - 거절하고 기다리지 않는다: GPU 작업은 한 번에 1개이고 GPU 0이 비었을 때만(계산 프로세스 0개 · 사용 메모리 `gpu_idle_mib` 이하) 시작, CPU 자리(`cpu_slots`)가 모자라면 거절. 도는 중 다른 프로세스가 GPU 0에 오면 우리 작업을 바로 끈다
 - 작업마다 `var/jobs/<id>/`: `job.json`(도구 입력) · `meta.json`(상태) · `events.jsonl`(기록) · `result.json`(끝 요약) · `stderr.log` · `out/`(결과 파일) · `tmp/`(끝나면 지움)
 - 올린 파일은 `var/uploads/`(50MiB까지, `png` · `jpg` · `jpeg` · `webp` · `json` · `txt` · `csv` · `mp4` · `webm`, 같은 이름은 거절). `POST /api/uploads`로 올리고 도구의 칸 값에 그 이름을 넘긴다. 배경은 넣지 않는다(배경 저장소, 아래 "저장소 지도")
@@ -196,7 +197,7 @@
 - 새 3D 엔진(`body_preview` · `body_batch`, Blender + CC0 인체, 조각 6 "6-2"): config `m3d_python` · `blender_exe` · `hbm_blend`가 다 있을 때만 생긴다. 칸은 자세 7개(`stand` 일어섬 · `sit_chair` 앉음 · 의자 · `sit_floor` 앉음 · 바닥 · `lying_back` 누움 · 등대고 · `lying_front` 누움 · 엎드림 · `lying_side_l` · `lying_side` 누움 · 옆으로 · 왼쪽/오른쪽 = 바닥에 닿는 쪽) · 시드 · 렌더 크기 · 내려다보는 각(0 ~ 89) · 거리(1.5 ~ 20) · 몸 방향(0 ~ 360) · 배경 · 위치 · 사람 크기 · 관절 22칸(비우면 자세 기본값). 결과는 `preview.png` · `depth.png`(16비트) · `mask.png` · `skeleton.png`(배경이 있으면 `mask_bg.png`)와 결과 JSON(`values` = 실제로 쓴 칸 값). Blender 스레드는 4(작업 자리도 4)
   - 묶음(`body_batch`): 확정 몸 하나를 고른 몸 방향(0 ~ 359° 정수, 기본 12개 = 30°마다) × 내려다보는 각 · 거리 격자(기본 20 · 10 · 1 / 4 · 1 · 1 = 12장, 360장까지)로 1024px 렌더. `out/`에 `preview` · `depth` · `mask` · `skeleton` · `box` 폴더와 `sheet.png` · `manifest.json`(세부 `docs/pose3d.md` 3절, 키 비율 `scale`도 manifest에). PC 24장 약 7.6초
 
-## 저장소 지도(`dashboard/var/`, 조각 34)
+## 저장소 지도(`backend/var/`, 조각 34)
 
 | 폴더 | 담는 것 |
 |---|---|
@@ -214,7 +215,7 @@
 
 - `public_docs`는 화면 왼쪽 메뉴 "Docs"의 작성창에서, `yolo_synth`는 "Design" > [Yolo Detect]의 조건에서 시작한다: 시작 -> 단계 목록 · 기록 -> 승인 대기에서 내용을 보고 [승인] · [거부](적은 의견은 다음 시도의 가이드에 들어감). 실패 · 중단됨이면 [이어 하기], 도는 중 · 승인 대기면 [취소]
 - 등록표에 `own`이 있는 흐름(`yolo_synth`)은 `POST /api/runs`로 시작하지 않는다(400). Yolo Detect 조건의 시작 단추로만 시작하고, 샘플 확인 · 갤러리 승인도 Yolo Detect(조건 · 판정 칸)에서 한다
-- 흐름은 `dashboard/flows.py`의 등록표 `FLOWS`와 저장소 `workflows/<이름>/graph.py`에 있는 것만 돈다. 늘리거나 고치려면 저장소에서 고쳐 배포한다(상황판 세션의 `workflows/` 파이썬 고치기는 거부 규칙으로 막음, 같은 계정이라 실수 방지 수준. 상황판은 실행마다 `graph.py` 원본을 컴파일해 `__pycache__`의 pyc는 쓰지 않음)
+- 흐름은 `backend/app/services/flow_service.py`의 등록표 `FLOWS`와 저장소 `workflows/<이름>/graph.py`에 있는 것만 돈다. 늘리거나 고치려면 저장소에서 고쳐 배포한다(상황판 세션의 `workflows/` 파이썬 고치기는 거부 규칙으로 막음, 같은 계정이라 실수 방지 수준. 상황판은 실행마다 `graph.py` 원본을 컴파일해 `__pycache__`의 pyc는 쓰지 않음)
 - 지금 흐름
   - `yolo_synth`(조각 10): 3D 묶음(작업 `body_batch`) -> 생성(작업 `zimage_gen`) -> 갤러리(장마다 사람 판정) -> 기록(`verdicts.json`). Claude 호출 0. 아래 "Yolo Detect 실행 칸" 절
   - `sample`(조각 9 가짜 흐름, 시험용): 입력 확인 -> 가이드(Claude Sonnet · 도구 없음) -> 생성(작업 `sample_count`) -> 검사 -> 승인 대기 -> 저장, 검사 실패 · 거부면 다시(시도 3번까지). 화면에는 보이지 않고 API로만
@@ -293,7 +294,7 @@
 - 쓰는 차례
   1. 화면 왼쪽 메뉴 "Docs"를 열면 왼쪽은 작업 목록(작성 중 · 승인 대기 · 멈춤 · 실행중 · 완료 묶음, 묶음 머리를 누르면 접히고 접은 것은 그 브라우저에 남음), 오른쪽은 빈 작성창이다([새로 만들기]도 같음). 폰 · 좁은 창(900px까지)은 목록 · 작성창 · 작업이 저마다 한 화면이고 오른쪽 위 [목록]이나 뒤로 가기로 돌아온다. 작성창에는 프로젝트 제목(늘 새 프로젝트라 있는 이름은 막힘, 80자까지, `/ \ : * ? " < > |`는 못 쓰고 점으로 시작하거나 빈칸 · 점으로 끝나지 않음, 맞지 않으면 적는 동안 알림, 첫 올리기 때 생김)을 적고 문서 형태(PPT · DOCX)를 고른 뒤 파일을 올린다(제목이 비면 [자료]를 누를 때 까닭이 뜬다). [자료]로 고르거나 파일을 작성창에 끌어 놓으면 자료로 올라간다. 서식은 [새로 만들기] 옆 아이콘의 보관함에 넣어 둔다(PPTX · DOCX 여러 개, 끌어 놓아도 됨, 지워도 앞서 만든 작업은 그대로). 여러 개를 고르거나 끌어 놓으면 하나씩 차례로 올라가고, 오류가 나면 남은 파일은 올리지 않는다. 등급 칸은 없고 작성창에서 올린 자료는 늘 공개로 적힌다. 대외비 문서는 올리지 않는다: 공개되지 않은 남의 자료는 표지가 없어도 대외비로 본다. 쓰다가 작성창을 떠나면 목록 맨 위 '작성 중'에 남고(이름이 없으면 `제목없음_월일_시분초`), 누르면 다시 채운다
   2. 올리면 서버가 글을 뽑고 표지 낱말(`대외비` · `confidential` · `영업비밀` · `보안과제` · `비밀문서` · `급비밀`)을 찾는다. 걸리면 걸린 자리와 앞뒤 글(낱말마다 하나 이상, 20곳까지)과 낱말별 자리 수를 보이고, 대외비 문서가 아닐 때만 [표지 아님, 올리기]로 다시 보낸다(확인한 자리는 기록에 남음, [x]는 그 파일만 빼고 다음 파일로). 서식의 칸 `보안과제 여부`는 값이 아니라는 뜻(일반과제 · 해당 없음 · 아니오)이거나 비었으면 표지로 보지 않는다. 받을 수 없는 파일(형식 · 크기 · 글 없음 · 같은 이름)은 건너뛰고 나머지를 올린 뒤 `파일: 까닭`을 보인다. 파일 이름에 쓸 수 없는 글자는 `_`로 바꾸고 긴 이름은 줄여 받는다
-  3. 위 줄에서 `목적`(일반 · 국책과제 · 브리핑 · 제안서) · 형태 · 장 수(DOCX는 쪽 수, 비우면 무관) · `서식`(보관함에 그 형태의 서식이 있을 때만 보임, 고르면 [실행] 때 그 작업으로 복사)을 고르고, 맨 아래 요청 칸에 한 줄(선택: 무엇을 · 누구에게)을 적은 뒤 [실행]. 목적은 글의 뼈대를 정한다(뜻은 `workflows/public_docs/doc_common_rules.md`, 일반이면 더 시키는 것 없음). RFP · 공고문은 자료로 올리면 요구 항목 · 평가 항목을 빠짐없이 따른다. 그 아래 줄에 `팀` · `작성자`(비워도 됨)와 `로고` 켬/끔이 있고, PPT는 표지에(표지는 주제 · 부제 · 팀 · 작성자 · 로고만), DOCX는 첫머리 제목 아래 한 줄에 그대로 들어간다. 로고 스위치는 서버 `dashboard/var/logo/`에 `on-dark.png`(어두운 바탕용) · `on-light.png`(밝은 바탕용)가 둘 다 있을 때만 보인다. 작업 방식(고른 형태의 서식이 있으면 기존 서식 편집, 없으면 새로 작성)과 보안 등급(올린 자료 중 가장 높은 것)은 화면이 정해 조건 줄로 붙인다. 적은 장 · 쪽 수는 조건 줄의 분량(그 수로 쓴다)이 되고, 검사 단계는 넘치면 막는다. 자료도 요청도 없으면 시작하지 않는다. 시작하면 그 작업 페이지(`#docs/<실행 id>`)로 가고 작성창은 비워진다. 다른 프로젝트 작업은 여럿을 같이 돌릴 수 있다. 목록은 늘 왼쪽에 있고(좁은 창은 위쪽 가로 줄) 줄을 누르면 그 작업으로 옮긴다
+  3. 위 줄에서 `목적`(일반 · 국책과제 · 브리핑 · 제안서) · 형태 · 장 수(DOCX는 쪽 수, 비우면 무관) · `서식`(보관함에 그 형태의 서식이 있을 때만 보임, 고르면 [실행] 때 그 작업으로 복사)을 고르고, 맨 아래 요청 칸에 한 줄(선택: 무엇을 · 누구에게)을 적은 뒤 [실행]. 목적은 글의 뼈대를 정한다(뜻은 `workflows/public_docs/doc_common_rules.md`, 일반이면 더 시키는 것 없음). RFP · 공고문은 자료로 올리면 요구 항목 · 평가 항목을 빠짐없이 따른다. 그 아래 줄에 `팀` · `작성자`(비워도 됨)와 `로고` 켬/끔이 있고, PPT는 표지에(표지는 주제 · 부제 · 팀 · 작성자 · 로고만), DOCX는 첫머리 제목 아래 한 줄에 그대로 들어간다. 로고 스위치는 서버 `backend/var/logo/`에 `on-dark.png`(어두운 바탕용) · `on-light.png`(밝은 바탕용)가 둘 다 있을 때만 보인다. 작업 방식(고른 형태의 서식이 있으면 기존 서식 편집, 없으면 새로 작성)과 보안 등급(올린 자료 중 가장 높은 것)은 화면이 정해 조건 줄로 붙인다. 적은 장 · 쪽 수는 조건 줄의 분량(그 수로 쓴다)이 되고, 검사 단계는 넘치면 막는다. 자료도 요청도 없으면 시작하지 않는다. 시작하면 그 작업 페이지(`#docs/<실행 id>`)로 가고 작성창은 비워진다. 다른 프로젝트 작업은 여럿을 같이 돌릴 수 있다. 목록은 늘 왼쪽에 있고(좁은 창은 위쪽 가로 줄) 줄을 누르면 그 작업으로 옮긴다
   4. 요약 승인: `요약` 칸의 문서 한 장(요청 · 요점 · 만들 것 · 자료)을 보고(요청 사항 줄은 그 아래, PC는 늘 보이고 문서만 스크롤) [승인하고 초안 만들기], 또는 고칠 점을 적고 [수정 요청](횟수 제한 없음, 같은 단계에서 바로 앞과 글이 같고 그사이 고친 것 · 더한 자료도 없는 요청만 보내지 않음). 글을 누르면 보이는 모양 그대로 고친다(Enter는 새 항목, 붙여 넣기는 글자만, `만들 것`의 이름은 고정). 치다가 멈추거나 글을 벗어나면 저절로 저장되고(제목 줄의 `저장 전` · `저장 중` · `저장됨` · `저장 못 함`), 승인 줄의 단추를 누르면 남은 글부터 저장한 뒤 보낸다. `추가 요청`은 Claude가 자료에 없어 달라고 한 것이고 승인 줄 맨 위에 있다: 항목마다 답을 적고(폰은 물음 아래), 그 밖에 요청할 것이 있으면 이어 적은 뒤 [수정 요청]을 누르면 함께 반영해 다시 요약한다(답만 적고 눌러도 됨). 답을 적거나 [자료 추가](여러 개도 됨, 끌어 놓아도 됨, 등급은 그 작업의 것)로 파일을 더한다. 답 · 더한 자료는 초안에 쓰이고, 비워 두어도 승인할 수 있다(없는 값은 지어내지 않음). 요점 아래 근거 칩을 누르면 그 자료에서 적힌 부분만 잘라 보인다(그 줄은 노랗게, 못 찾으면 원본 전체). `자료 N개`의 줄을 누르면 큰 보기(PDF는 원본, 그 밖과 PDF를 못 여는 브라우저는 뽑아 둔 글, 오른쪽 아래 원본 받기)
   5. 초안 승인: `초안` 칸에서 큰 장의 글을 눌러 그 자리에서 고친다(Enter = 새 덩이, 저절로 저장). 장 제목 위 작은 글은 목차의 절 이름이고(번호는 고정) 고치면 같은 절의 장에 모두 바뀐다. 발표 메모는 없다(앞서 만든 초안의 메모는 보이지 않고 PPT에도 넣지 않으며, 그 장을 고치면 지워진다). 장은 아래 장 줄이나 키보드 ←/→로 고른다(`디자인` 칸도 같음). 첫 장은 표지(문서는 `제목`, `toc.md`의 제목 · 부제). 문서는 세로 종이로 보이고, 발표 자료 장은 글이 길면 글씨를 줄이고 그래도 넘치면 장 안에서 스크롤한다. [승인하고 디자인]은 고친 초안 그대로 다음으로 가고, 고칠 점 + [수정 요청]은 초안을 다시 쓴다(새 바퀴). 검사 · 검수에 막혀 Claude가 저절로 다시 쓴 초안은 다시 묻지 않는다
   6. 디자인 승인: 장 그림이 만들어지면 `디자인` 칸에 큰 장 하나와 아래 장 줄이 바로 보인다. 발표 자료는 큰 장의 글을 눌러 그 자리에서 고친다(Enter = 새 줄, Esc = 되돌림): 칸을 벗어나면 Claude 없이 그 글만 PPT에 들어가고 몇 초 뒤 장 그림 · PDF · HTML이 새로 나온다. 버전 번호는 그대로고, 다시 만든 디자인에도 고친 글이 남는다(빠지면 까닭 줄에 `고친 글 빠짐`으로 보이니 다시 고침). 글이 자리보다 길어지면 까닭 줄에 알린다. 만드는 중에는 고칠 수 없고, 표지 낱말이 든 글은 저장하지 않으며, 줄 바꿈 표시 · 쪽 번호가 든 상자는 누를 수 없다. 검사 결과는 화면에 띄우지 않고, 파일을 만들지 못했을 때만 까닭이 보인다. 파일은 오른쪽 위 [PPTX] 또는 [DOCX] · [PDF] · [HTML](장 그림을 이어 붙인 한 파일, 글자를 고를 수는 없음)로 받는다(PDF · HTML · 장 그림은 서버에 LibreOffice가 있을 때). 고칠 점 + [수정 요청]은 초안은 두고 디자인부터 다시 한다(문서는 초안부터). 이때 `초안` 칸에서 글(표지 · 절 이름도)을 고치면 승인 단추가 [고친 초안 반영]으로 바뀌고, 누르면 고친 초안 그대로 발표 자료는 디자인부터, 문서는 변환 · 검수부터 다시 한다(처음 글로 되돌리면 다시 승인 가능)
@@ -303,7 +304,7 @@
   8. 다 쓴 프로젝트는 작업 페이지 오른쪽 위 휴지통(프로젝트 삭제, 승인 대기 · 멈춤에서도 됨): 자료 · 서식 · 뽑은 글 · 초안 · 그 프로젝트의 모든 실행 카드 · 만든 파일을 지운다(되돌릴 수 없음). 만드는 중이면 먼저 [작업 취소]
 - 등급: 작성창에서 올리는 자료는 늘 공개(고르는 칸 · 등급 표시 없음). 넣어도 되는 등급은 `config.json`의 `docs_grades`(기본 공개만). 내부 자료를 넣으려면 소속 조직의 보안 규정을 확인한 뒤 `["public", "internal"]`로 바꾸고 재시작한다(재시작은 확인받음). 올린 뒤 등급을 좁히면 설정 밖 등급 자료가 있는 프로젝트의 실행은 Claude에 보내기 전에 실패한다(지우고 다시 시작)
 - 받는 파일: 자료 `pdf` · `docx` · `pptx` · `hwpx` · `md` · `txt` · `csv`, 서식 `docx` · `pptx`(보관함은 여러 개, 작업마다 형식별 1개), 50MiB까지(뽑은 글은 파일당 8MiB · 프로젝트 합계 32MiB까지, 이름은 UTF-8 251바이트까지, 확장자는 소문자로 저장). 글을 뽑지 못하는 파일(글 없는 PDF · 깨진 파일 · 구형 `hwp`)은 받지 않는다. 같은 이름은 지운 뒤 다시 올린다
-- 자리: 원본 · 서식 · `project.json` · 앞 실행의 산출물(`old/<실행 id>/`) · 버전 보관(`versions/<실행 id>/<번호>/`)은 `dashboard/var/docs/<프로젝트>/`(Claude가 닿지 않음), 뽑은 글(`text/`) · 사람 글 한 파일(`text/사용자요청.txt`: 요청 · 의견 · 직접 고침 블록을 쌓음, 맨 아래가 최신. 직접 고침은 승인 대기 한 번 · 파일 하나에 한 블록이고 사람이 친 것만 적음: 새 줄 `+`, 고친 줄의 친 말 `~`) · 목차(`toc.md`) · 초안(`draft/NN_<절>.md`) · 검사(`check/`) · 검수(`qa/`)는 `projects/public_docs/<프로젝트>/`(git 제외, 만들 때 700). 공공문서 차례의 Claude는 `Read` · `Write` · `Edit`만 받고(검수는 `Read`만) `text/` · `summary.md` · `toc.md` · `draft/` · `check/` · `deck/`(디자인 코드 · 보고 · 장 그림) 읽기와 `summary.md` · `toc.md` · `draft/` · `deck/build.py` 쓰기 밖은 흐름 규칙(`workflows/public_docs/hooks.json`)이 막는다
+- 자리: 원본 · 서식 · `project.json` · 앞 실행의 산출물(`old/<실행 id>/`) · 버전 보관(`versions/<실행 id>/<번호>/`)은 `backend/var/docs/<프로젝트>/`(Claude가 닿지 않음), 뽑은 글(`text/`) · 사람 글 한 파일(`text/사용자요청.txt`: 요청 · 의견 · 직접 고침 블록을 쌓음, 맨 아래가 최신. 직접 고침은 승인 대기 한 번 · 파일 하나에 한 블록이고 사람이 친 것만 적음: 새 줄 `+`, 고친 줄의 친 말 `~`) · 목차(`toc.md`) · 초안(`draft/NN_<절>.md`) · 검사(`check/`) · 검수(`qa/`)는 `projects/public_docs/<프로젝트>/`(git 제외, 만들 때 700). 공공문서 차례의 Claude는 `Read` · `Write` · `Edit`만 받고(검수는 `Read`만) `text/` · `summary.md` · `toc.md` · `draft/` · `check/` · `deck/`(디자인 코드 · 보고 · 장 그림) 읽기와 `summary.md` · `toc.md` · `draft/` · `deck/build.py` 쓰기 밖은 흐름 규칙(`workflows/public_docs/hooks.json`)이 막는다
 - 검사: 금칙어 · 남은 자리표시(`{{…}}`) · 슬라이드 글자 예산(한 장 글머리 6개 · 한 줄 60자) · 쪽 넘침은 검수 없이 다시 쓰게 한다. 원문(`text/`)에 없는 숫자 · 수식어는 검수가 원문 인용을 대거나 근거 없음으로 두고, 인용이 원문에 실제로 있는지는 흐름이 확인한다
 - 한 프로젝트의 끝나지 않은 실행은 1개다(이어 하거나 취소). 그 실행이 도는 중에는 올리기 · 지우기가 409다. 다른 프로젝트 작업은 같이 돈다. [작업 취소](도는 중 · 멈춤일 때만, 상태 줄 오른쪽 끝. 완성본을 고치는 중이면 [수정 취소])해도 만든 파일은 남고 같은 프로젝트로 새로 만들 수 있다(멈춘 자리부터 잇지는 않음)
 - 잘못 올린 파일: 올린 파일 칩에서 지운다. 같은 프로젝트의 다음 실행은 앞 대화를 이어 그 내용을 기억할 수 있으니, 새 대화가 필요하면 프로젝트를 지우고 새 이름으로 만든다. 이미 읽힌 내용은 회수되지 않는다. 프로젝트를 통째로 지우려면 서비스를 멈춘 때 서버에서 두 폴더를 지운다
@@ -377,31 +378,31 @@
 
 ## PC에서 시험 · 띄워 보기
 
-- 가상환경(파이썬 3.11 이상): 저장소 밖 `%LOCALAPPDATA%\agent_dash\venv`에 만든다(PowerShell). 판은 `dashboard/pyproject.toml`과 맞춘다. LangGraph가 없으면 흐름 엔진 시험만, 문서 라이브러리가 없으면 변환 · PDF 시험만 건너뛴다
+- 가상환경(파이썬 3.11 이상): 저장소 밖 `%LOCALAPPDATA%\agent_dash\venv`에 만든다(PowerShell). 판은 `backend/pyproject.toml`과 맞춘다. LangGraph가 없으면 흐름 엔진 시험만, 문서 라이브러리가 없으면 변환 · PDF 시험만 건너뛴다
 
   ```
   py -3.12 -m venv "$env:LOCALAPPDATA\agent_dash\venv"
   & "$env:LOCALAPPDATA\agent_dash\venv\Scripts\python.exe" -m pip install "fastapi>=0.115" "uvicorn>=0.30" "pytest>=8" "httpx>=0.27" langgraph==1.3.0 langgraph-checkpoint-sqlite==3.1.3 python-docx==1.2.0 python-pptx==1.0.2 pypdf==7.3.1
   ```
 
-- 시험: `dashboard`에서 `& "$env:LOCALAPPDATA\agent_dash\venv\Scripts\python.exe" -m pytest`
-- 3D 미리보기 도구 시험(`tests/test_m3d.py`)은 환경변수 `AGENT_DASH_M3D_PY`(numpy · cv2가 있는 파이썬, PC는 시스템 파이썬 3.12) · `AGENT_DASH_M3D_SRC`(기존 생성 코드 사본의 `src`)가 있을 때만 돈다(없으면 건너뜀 표시). 도구 · 도우미는 시험이 조각 5 실행기와 같은 환경(`CUDA_VISIBLE_DEVICES` 빈 값 등)으로 띄운다
+- 시험: `backend`에서 `& "$env:LOCALAPPDATA\agent_dash\venv\Scripts\python.exe" -m pytest`
+- 3D 미리보기 도구 시험(`backend/tests/test_m3d.py`)은 환경변수 `AGENT_DASH_M3D_PY`(numpy · cv2가 있는 파이썬, PC는 시스템 파이썬 3.12) · `AGENT_DASH_M3D_SRC`(기존 생성 코드 사본의 `src`)가 있을 때만 돈다(없으면 건너뜀 표시). 도구 · 도우미는 시험이 조각 5 실행기와 같은 환경(`CUDA_VISIBLE_DEVICES` 빈 값 등)으로 띄운다
   - 예(PowerShell): `$env:AGENT_DASH_M3D_PY = "<numpy 파이썬>"; $env:AGENT_DASH_M3D_SRC = "<사본>\src"` 뒤 위 시험 명령
   - 통과한 시험이 출력하는 미리보기 시간(`ms`)은 `-rP`를 더해 본다(`addopts`에 `-q`가 있어 `-q`를 더 주면 요약 줄이 빠짐)
-- 화면 스크립트 시험(node 22 이상): `dashboard`에서 `node --test tests/*.test.mjs`(마크다운 · 작업 칸 · 실행 목록 · 합성 탭 순수 계산 · 합성 탭 · 화면 틀 계산 · 실행 칸 계산. pytest도 node가 있으면 같이 돌린다). 합성 탭 순수 계산(`static/pose.js`)은 실제 엔진 결과 4개의 숫자(`tests/body_kp.json`)와 견준다
-- 합성 탭 시험(`tests/test_synth.py`)은 가짜 엔진(`tests/fake_body.py`) · 가짜 claude로만 돈다
-- 생성 시험(`tests/test_gen.py`)은 가짜 생성기(`tests/fake_gen.py`, 프롬프트 낱말 `DROP` · `ALLDROP` · `FAIL` · `SLOW` · `OLD` 등으로 갈래, 목록은 그 파일 머리말) · 조각 15 전 흐름 그래프(`tests/old_synth_graph.py`, 옛 실행 호환) · 가짜 묶음 · 가짜 nvidia-smi와 바꿔 끼운 프로세스 목록 · 자식 이름(`jobs.procs` · `jobs.kids`)으로 돈다
-- 묶음 도구 시험(`tests/test_batch.py`): 펼치기 · 이름 · 상자 글 · 상자 형식 검사는 늘, 실제 렌더(24장 묶음 등)는 위 3D 환경변수가 있을 때만
+- 화면 스크립트 시험(node 22 이상): `frontend`에서 `node --test tests/*.test.mjs`(마크다운 · 작업 칸 · 실행 목록 · 합성 탭 순수 계산 · 합성 탭 · 화면 틀 계산 · 실행 칸 계산. pytest도 node가 있으면 같이 돌린다). 합성 탭 순수 계산(`frontend/static/pose.js`)은 실제 엔진 결과 4개의 숫자(`frontend/tests/body_kp.json`)와 견준다
+- 합성 탭 시험(`backend/tests/test_synth.py`)은 가짜 엔진(`backend/tests/fake_body.py`) · 가짜 claude로만 돈다
+- 생성 시험(`backend/tests/test_gen.py`)은 가짜 생성기(`backend/tests/fake_gen.py`, 프롬프트 낱말 `DROP` · `ALLDROP` · `FAIL` · `SLOW` · `OLD` 등으로 갈래, 목록은 그 파일 머리말) · 조각 15 전 흐름 그래프(`backend/tests/old_synth_graph.py`, 옛 실행 호환) · 가짜 묶음 · 가짜 nvidia-smi와 바꿔 끼운 프로세스 목록 · 자식 이름(`jobs.procs` · `jobs.kids`)으로 돈다
+- 묶음 도구 시험(`backend/tests/test_batch.py`): 펼치기 · 이름 · 상자 글 · 상자 형식 검사는 늘, 실제 렌더(24장 묶음 등)는 위 3D 환경변수가 있을 때만
 - PC(윈도우)는 유닉스 소켓이 없어 훅 문의를 `127.0.0.1` 임의 포트 TCP로 받는다(유닉스 쪽 시험은 리눅스에서만)
 - 가짜 claude로 띄워 보기: 저장소 밖 폴더를 환경변수 `AGENT_DASH_VAR`로 가리키고(상대 경로로 적어도 절대 경로로 바꿔 쓴다) 그 안에 `config.json`을 둔다. 실제 claude를 윈도우에서 붙이는 것은 지원하지 않는다(PowerShell 도구는 규칙이 보지 않는다)
-  - `claude_cmd`: `[<파이썬>, "<저장소>/dashboard/tests/fake_claude.py", "--ctl", "<ctl.json>"]`(ctl 키는 `fake_claude.py` 머리말)
+  - `claude_cmd`: `[<파이썬>, "<저장소>/backend/tests/fake_claude.py", "--ctl", "<ctl.json>"]`(ctl 키는 `fake_claude.py` 머리말)
   - `allowed_hosts`: `["127.0.0.1:8765"]`, `work_dirs`: 저장소 밖 폴더
-  - 작업 칸: `bwrap`: `null`, `nvidia_smi`: `[<파이썬>, "<저장소>/dashboard/tests/fake_nvidia_smi.py", "--state", "<gpu.json>"]`, `gpu_uuid`: 그 파일의 `FAKE_UUID`(상태 키는 그 파일 머리말)
+  - 작업 칸: `bwrap`: `null`, `nvidia_smi`: `[<파이썬>, "<저장소>/backend/tests/fake_nvidia_smi.py", "--state", "<gpu.json>"]`, `gpu_uuid`: 그 파일의 `FAKE_UUID`(상태 키는 그 파일 머리말)
   - 3D 미리보기 · 합성 탭: `m3d_python`에 위 시험과 같은 파이썬, `blender_exe` · `hbm_blend`에 Blender · 인체 모델(합성 탭), mann3d 작업까지 보려면 `m3d_src`에 사본 `src`. 자연어 수정 · 수정안은 ctl의 `structured`(`{"values": {…}, "note": "…"}` · `{"changes": […], "note": "…"}`)가 답이 된다
   - 가짜 흐름(`sample`, API로만): 같은 설정 그대로(가이드는 가짜 claude, 생성은 `sample_count`)
-  - 생성(Yolo Detect 실행 칸): 윈도우는 `/proc`가 없어 큐가 "읽지 못함"이라 조건의 시작 단추가 켜지지 않는다. 저장소 밖 실행 스크립트에서 `jobs.procs`((PID, 명령 줄) 목록을 내는 함수) · `jobs.kids`(러너 자식 이름, `sleep`이면 큐 빔) · `jobs.ZIMAGE["script"]`(`tests/fake_gen.py`)를 바꿔 끼운 뒤 `uvicorn.run(app.create_app(), …)`. config는 생성 11칸(경로 칸은 가짜가 읽지 않아 없는 절대 경로라도 됨, `zimage_python`은 아무 파이썬), 배경은 1280 × 720 JPEG
+  - 생성(Yolo Detect 실행 칸): 윈도우는 `/proc`가 없어 큐가 "읽지 못함"이라 조건의 시작 단추가 켜지지 않는다. 저장소 밖 실행 스크립트에서(`backend`를 `sys.path`에 넣고 `import main` · `from app.services import job_service as jobs`) `jobs.procs`((PID, 명령 줄) 목록을 내는 함수) · `jobs.kids`(러너 자식 이름, `sleep`이면 큐 빔) · `jobs.ZIMAGE["script"]`(`backend/tests/fake_gen.py`)를 바꿔 끼운 뒤 `uvicorn.run(main.create_app(), …)`. config는 생성 11칸(경로 칸은 가짜가 읽지 않아 없는 절대 경로라도 됨, `zimage_python`은 아무 파이썬), 배경은 1280 × 720 JPEG
   - 공공문서: 가짜 claude의 ctl `script`(호출 차례마다 쓸 파일 · 답 글, `fake_claude.py` 머리말)로 목차 · 초안 · 검수 답을 흉내 낸다. 변환은 PC에 문서 라이브러리가 있으면 진짜 `tools/docs/convert.py`가 돈다(LibreOffice가 없으면 PDF 없이 문서만). 내부 등급을 보려면 `docs_grades`에 `internal`을 더한다
-  - 띄우기: `dashboard`에서 `& "$env:LOCALAPPDATA\agent_dash\venv\Scripts\python.exe" -m uvicorn app:create_app --factory --host 127.0.0.1 --port 8765` -> `http://127.0.0.1:8765`. 접속 토큰은 처음 뜰 때 생기는 `<AGENT_DASH_VAR>/token`에 있다
+  - 띄우기: `backend`에서 `& "$env:LOCALAPPDATA\agent_dash\venv\Scripts\python.exe" -m uvicorn main:create_app --factory --host 127.0.0.1 --port 8765` -> `http://127.0.0.1:8765`. 접속 토큰은 처음 뜰 때 생기는 `<AGENT_DASH_VAR>/token`에 있다
 
 ## 푸시 전 검사
 
@@ -425,11 +426,11 @@
 
 ## var 백업(PC 예약 작업)
 
-- 하는 일: PC가 하루 한 번 서버의 `dashboard/var`를 묶어(`tar.gz`) 가져와 구글 드라이브 폴더에 올린다(`deploy/backup_var.py`, 표준 라이브러리만). 서버에는 아무것도 깔지 않고 구글 로그인은 PC의 `gws` 것을 쓴다
+- 하는 일: PC가 하루 한 번 서버의 `backend/var`를 묶어(`tar.gz`) 가져와 구글 드라이브 폴더에 올린다(`deploy/backup_var.py`, 표준 라이브러리만). 서버에는 아무것도 깔지 않고 구글 로그인은 PC의 `gws` 것을 쓴다
 - 묶음에서 빼는 것: `var/token`(접속 토큰) · `var/keys/`(API 키) · `var/run/`(소켓) · 작업이 만든 그림(`var/jobs/*/out/` 아래 png · jpg · jpeg · webp, 다시 만들 수 있음). 대화 기록 · 차단 기록 · 작업 설정(`job.json`의 자세 값 등) · 결과 글 · 상자 파일 · 올린 파일 · 설정은 들어간다
 - 이름 `agent_dash_var_<날짜>_<시각>.tar.gz`, 최근 7개(`keep`)만 남기고 나머지는 드라이브 휴지통으로(지우지 않음). 폴더의 다른 파일은 건드리지 않는다
-- 설정: `deploy/backup.local.json`(git 제외): `ssh`(SSH 별칭) · `remote`(서버의 `dashboard` 폴더) · `folder`(드라이브 폴더 ID) · `gws` · `ssh_exe`(실행 파일 경로) · `keep`
+- 설정: `deploy/backup.local.json`(git 제외): `ssh`(SSH 별칭) · `remote`(서버에서 `var`가 든 폴더, 곧 `<저장소>/backend`) · `folder`(드라이브 폴더 ID) · `gws` · `ssh_exe`(실행 파일 경로) · `keep`
 - 기록: `deploy/backup.local.log`에 한 번에 한 줄(올림 · 건너뜀 · 실패). 서버에 `var`가 없으면(배치 전) 건너뛴다. 접속은 한 번만 하고 다시 시도하지 않는다(인증 실패 누적 방지)
 - 예약: 작업은 직접 만든다. 윈도우 작업 스케줄러에 하루 한 번 `pythonw.exe <저장소>/deploy/backup_var.py`(창 없이, PC가 꺼져 있었으면 켜진 뒤 실행)를 등록한다. PC가 꺼진 날은 건너뛴다
-- 되돌리기: 드라이브에서 받은 묶음을 서버의 `dashboard/`에서 풀고(`tar -xzf`), 토큰 · 키는 새로 둔다
+- 되돌리기: 드라이브에서 받은 묶음을 서버의 `backend/`에서 풀고(`tar -xzf`), 토큰 · 키는 새로 둔다
 - 한계: 도는 중의 sqlite 파일을 그대로 묶어, 쓰는 순간과 겹치면 그 파일만 깨질 수 있다(하루 전 묶음을 쓴다)

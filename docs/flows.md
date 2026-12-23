@@ -1,22 +1,25 @@
 # 흐름 엔진
 
 - 여러 단계(Claude 턴 · 작업 · 사람 승인)를 LangGraph 그래프로 잇고, 단계마다 체크포인트에 남겨 재시작 · 실패 뒤에도 멈춘 자리에서 잇는 엔진
-- 코드: `dashboard/flows.py`(등록표 · 실행 상태 · 실행 스레드 · 단계 도우미) · `workflows/<이름>/graph.py`(흐름마다 그래프) · `dashboard/app.py`(HTTP로 바꾸기만) · 시험 `dashboard/tests/test_flows.py`
+- 코드: `backend/app/services/flow_service.py`(등록표 · 실행 상태 · 실행 스레드 · 단계 도우미) · `workflows/<이름>/graph.py`(흐름마다 그래프) · `backend/app/api/flow_router.py`(HTTP로 바꾸기만) · 시험 `backend/tests/test_flows.py`
 - 흐름별 단계 · 칸은 그 기능 문서: `yolo_synth`는 `docs/gen2d.md`(조각 10 · 15) · `docs/yolo_detect.md`(조각 16 · 18 · 42 · 81), `public_docs`는 `docs/docs_flow.md`(조각 11 · 22 · 22-1 · 49 · 68 · 71)
 
 ## 1. 자리 · 파일
 
 | 파일 | 무엇을 |
 |---|---|
-| `dashboard/flows.py` | 등록표 `FLOWS` · `Run`(조각 2 `Session` 꼴) · `Runs`(목록 · 시작 · 승인/거부 · 이어 하기 · 취소 · 재시작 정리 · 지우기) · 판정 함수 `turn_answer` · 단계 도우미(`node` · `claude` · `tool`) · `graph.py` 불러오기 `load_graph` · 실행 스레드 |
+| `backend/app/services/flow_service.py` | 등록표 `FLOWS` · `Run`(조각 2 `Session` 꼴) · `Runs`(목록 · 시작 · 승인/거부 · 이어 하기 · 취소 · 재시작 정리 · 지우기) · 판정 함수 `turn_answer` · 단계 도우미(`node` · `claude` · `tool`) · `graph.py` 불러오기 `load_graph` · 실행 스레드 |
 | `workflows/sample/graph.py` | 가짜 흐름 `sample` 6단계 `build(run)`(4.5절) |
 | `workflows/yolo_synth/graph.py` · `workflows/public_docs/graph.py` | 실제 흐름(위 기능 문서) |
-| `dashboard/app.py` | `Runs` 만들기 · 뜰 때 정리 · 경로 5개(4.12절) · 요청 모델 `NewRun` · `Resume` · `app.state.flows` · 흐름 세션 채팅 409 |
-| `dashboard/turns.py` | 세션 meta `tools`(None이면 안 줌, 글이면 `--tools <글>`) · `flow`(흐름 실행 id) · `rules`, `NEW_META` · `OPT_STR` · `check_meta`(`tools`는 `[A-Za-z]+(,[A-Za-z]+)*` 또는 빈 글) |
-| `dashboard/static/runs.js` | 흐름 실행 화면(4.13절) |
-| `dashboard/claude_settings.json` | 거부 `Edit(//mnt/data0/agent-dash/workflows/**/*.py)` · `Bash(*workflows/*graph.py*)` |
-| `dashboard/pyproject.toml` | `langgraph==1.3.0` · `langgraph-checkpoint-sqlite==3.1.3` |
-| `dashboard/tests/test_flows.py` · `tests/runs.test.mjs` · `tests/test_web.py` | 6절 시험 |
+| `backend/main.py` | `Runs` 만들기 · 뜰 때 정리 · `app.state.flows` |
+| `backend/app/api/flow_router.py` | 경로 5개(4.12절) · 디자인 칸 장 글 고치기 `/slides` 2개(`docs/docs_deck.md`(조각 85)) |
+| `backend/app/schemas/flow_schema.py` | 요청 모양 `NewRun` · `Resume` · `SlideEdit` · `SlideEdits` |
+| `backend/app/api/session_router.py` | 흐름 세션 채팅 409 |
+| `backend/app/services/turn_service.py` | 세션 meta `tools`(None이면 안 줌, 글이면 `--tools <글>`) · `flow`(흐름 실행 id) · `rules`, `NEW_META` · `OPT_STR` · `check_meta`(`tools`는 `[A-Za-z]+(,[A-Za-z]+)*` 또는 빈 글) |
+| `frontend/static/runs.js` | 흐름 실행 화면(4.13절) |
+| `backend/claude_settings.json` | 거부 `Edit(//mnt/data0/agent-dash/workflows/**/*.py)` · `Bash(*workflows/*graph.py*)` |
+| `backend/pyproject.toml` | `langgraph==1.3.0` · `langgraph-checkpoint-sqlite==3.1.3` |
+| `backend/tests/test_flows.py` · `frontend/tests/runs.test.mjs` · `backend/tests/test_web.py` | 6절 시험 |
 | `var/runs/<id>/` · `var/checkpoints.sqlite` | 실행 상태 · 기록(4.8절) · 체크포인트(4.10절) |
 
 ## 2. 범위 밖
@@ -34,7 +37,7 @@
 
 | 처음 계획 | 이 엔진 | 이유 |
 |---|---|---|
-| `dashboard/registry.py`에 직접 등록 | 파일을 따로 두지 않고 `flows.py`의 `FLOWS` 사전 | 조각 5 `TOOLS`와 같은 꼴 |
+| `registry.py`에 직접 등록 | 파일을 따로 두지 않고 `flow_service.py`의 `FLOWS` 사전 | 조각 5 `TOOLS`와 같은 꼴 |
 | 검수 단계(QA): 새 `claude -p` · `--tools "Read,Grep,Glob"` · 판정 형식 | 엔진은 `run.claude(…, fresh=True)` · `work_dir` · `rules`만 주고, 판정 형식 · 작업 폴더는 첫 검수 흐름(조각 11, `docs/docs_flow.md`)이 정함 | 작업 폴더 · 결과 읽기 · 판정 형식이 흐름마다 다르다. 2.1.339에는 Grep · Glob이 없어 `--tools` 값은 실측으로 정한다 |
 | "전부 가짜 단계"(정해진 답을 돌려주는 단계) | 가짜 흐름의 가이드 단계는 실제 턴 실행기를 지난다(시험은 가짜 claude, 운영은 7절 물음 4) | 흐름 턴의 길(세션 · 도구 끔 · 시작 이벤트 검사 · 호출 수)을 실제로 확인한다 |
 | Claude 단계는 조각 1 턴 실행기 | 같음 + 단계마다 `--tools`로 도구를 줄인다(세션 meta `tools`, 가짜 가이드는 `""`) | 사람이 보지 않는 턴이라 최소 권한. `--tools`는 재개 때 복원되지 않아 매 턴 준다 |
@@ -51,9 +54,9 @@
 - `pyproject.toml` 의존성에 `langgraph==1.3.0` · `langgraph-checkpoint-sqlite==3.1.3`을 정확히 고정(2026-12-09 PyPI: 각각 파이썬 3.11 · 3.10 이상, sqlite 쪽은 `langgraph-checkpoint` 4.3.1 이상 5 미만을 끌어옴. PC 3.12.9 · GPU 서버 3.12.14로 맞음). 딸린 패키지는 고정하지 않음
 - 직접 딸린 패키지: `langgraph` -> `langchain-core` · `langgraph-checkpoint` · `langgraph-prebuilt` · `langgraph-sdk` · `pydantic`(FastAPI로 이미 있음) · `xxhash`, `langgraph-checkpoint-sqlite` -> `aiosqlite` · `langgraph-checkpoint` · `sqlite-vec`
 - 체크포인트 역직렬화 권고 CVE-2025-64439(3.0에서 고침) · CVE-2026-48775(4.1.1에서 고침)는 딸려 오는 4.3.1 이상이라 해당 없음
-- 상황판 venv에 넣는다(PC `%LOCALAPPDATA%\agent_dash\venv`, GPU 서버 `dashboard/.venv`): uvicorn 프로세스 안에서 돌기 때문, 따로 venv · 프로세스는 두지 않음
-- 없거나 깨져도 상황판은 뜬다: `flows.py`가 import 실패(ImportError 밖의 예외 포함, `except Exception`)를 받아 `ENGINE = "missing"`으로 두고 시작 · 승인/거부 · 이어 하기만 503. 엔진 없는 시험은 LangGraph 없이 돈다
-- `flows.py` 맨 위(LangGraph import 전)에서 환경변수를 넣는다(`setdefault`가 아니라 덮어씀)
+- 상황판 venv에 넣는다(PC `%LOCALAPPDATA%\agent_dash\venv`, GPU 서버 `backend/.venv`): uvicorn 프로세스 안에서 돌기 때문, 따로 venv · 프로세스는 두지 않음
+- 없거나 깨져도 상황판은 뜬다: `flow_service.py`가 import 실패(ImportError 밖의 예외 포함, `except Exception`)를 받아 `ENGINE = "missing"`으로 두고 시작 · 승인/거부 · 이어 하기만 503. 엔진 없는 시험은 LangGraph 없이 돈다
+- `flow_service.py` 맨 위(LangGraph import 전)에서 환경변수를 넣는다(`setdefault`가 아니라 덮어씀)
   - `LANGSMITH_TRACING` · `LANGSMITH_TRACING_V2` · `LANGCHAIN_TRACING_V2`를 `false`로. 설치한 langsmith 0.16.10의 판정(`utils.tracing_is_enabled`)은 `LANGSMITH_TRACING_V2` -> `LANGCHAIN_TRACING_V2` -> `LANGSMITH_TRACING` -> `LANGCHAIN_TRACING` 차례로 처음 있는 값을 봐서, 앞 두 이름을 덮어써야 물려받은 값과 상관없이 꺼진다(시험 24). API 키는 어디에도 두지 않음(키가 없어도 경고만 내고 보내기를 막지는 않음)
   - `LANGGRAPH_STRICT_MSGPACK=true`: 체크포인트를 읽을 때 안전한 형만 복원(끄면 등록되지 않은 형도 경고만 남기고 복원, 체크포인트 DB에 쓸 수 있으면 역직렬화 때 코드 실행이 될 수 있음). 이 값은 import 때 `checkpoint/serde/_msgpack.py`가 읽는다(설치한 1.3.0)
   - 상황판 프로세스 안의 값이라 자식(턴 · 작업)에는 원래대로 허용 목록(`turns.child_env`)만 간다
@@ -87,7 +90,7 @@
 
 ### 4.3 등록표 FLOWS
 
-- `flows.py`의 사전. 바꾸려면 저장소에서 고쳐 배포(config · 화면으로 늘리지 않음)
+- `flow_service.py`의 사전. 바꾸려면 저장소에서 고쳐 배포(config · 화면으로 늘리지 않음)
 - 지금 흐름: `sample`(가짜 흐름, 4.5절) · `yolo_synth` · `public_docs`
 - 칸
   - `label` · `group`(`AI` · `Design` · `Docs` 중)
@@ -164,10 +167,10 @@
   - 그 뒤(다음 `user` 기록 전)의 마지막 `turn` 끝 상태(`done` · `failed` · `stopped` · `interrupted`)와 마지막 `result`를 본다. 하위 에이전트의 `result`(`parent_tool_use_id`가 있음)는 턴 끝이 아니라 보지 않는다
   - 답: `("text", 답)`(끝 상태 `done`이고 `result`의 `is_error` 거짓) / `("running", "")`(끝 상태가 없고 세션이 쉬는 중 아님) / `("none", 마지막 result 글)`(그 밖: 기록 없음 · 실패 · 중지 · 중단됨)
 - Claude 단계 `run.claude(key, prompt, model, tools, …)`
-  1. 프롬프트 첫 낱말이 `/`로 시작하고 조각 2 `blocked_slash`에 걸리면 실패 "막는 슬래시 명령으로 시작하는 프롬프트입니다"(이어 하기 없음). U+FEFF는 빈칸으로 본 뒤 자른다(채팅 길 `app.Message`와 같음)
+  1. 프롬프트 첫 낱말이 `/`로 시작하고 조각 2 `blocked_slash`에 걸리면 실패 "막는 슬래시 명령으로 시작하는 프롬프트입니다"(이어 하기 없음). U+FEFF는 빈칸으로 본 뒤 자른다(채팅 길 `session_schema.Message`와 같음)
   2. 열쇠 기록 `{"session", "after"}`가 있고 그 세션이 있으면 `turn_answer`: 글이면 돌려줌(호출 없음), 도는 중이면 8번으로, 없음이면 새 호출
   3. 상한: `claude_calls - cap_from >= claude_max`면 실패 "Claude 호출 상한(<값>)"(이어 하기 없음). `cap_from`은 사람이 마지막으로 답한(승인 · 거부 · 이어 하기) 때의 `claude_calls`(조각 68)
-  4. 로그인: `runner.login_state()`의 `ok`가 거짓이면 "로그인 필요: <이유>"(이어 하기 됨). 사람 턴은 `app.message()`가 보므로 여기서도 부른다
+  4. 로그인: `runner.login_state()`의 `ok`가 거짓이면 "로그인 필요: <이유>"(이어 하기 됨). 사람 턴은 `session_router.message()`가 보므로 여기서도 부른다
   5. 세션(`_session`): 실행의 세션이 없거나 보관됐거나 작업 폴더가 다르면 `store.create`(이름 "흐름 · <라벨> · <id 앞 6자>", 작업 폴더 = `work_dir` 또는 `work_dirs` 첫 폴더, 권한 `auto`, `tools`, `flow` = 실행 id, 과금 = 실행 meta `billing`)로 만들고 실행 meta `session`(또는 `slots`)에 적음. `fresh`면 적지 않음
   6. 턴 설정: `runner.update(s, {"model", "tools", "permission_mode": "auto", "handoff": 거짓, "billing": 실행 meta billing, "flow": 실행 id, "rules"})`(쉬는 중일 때만, 아니면 실패 · 이어 하기 됨). 단계마다 다시 넣어 앞 단계의 모델 · 도구와 세션 API로 바뀐 권한 모드 · 이어받기 · 과금이 남지 않는다. `flow`도 다시 넣어 앞 실행이 만든 세션을 이어 쓰면 지금 실행의 것으로(흐름 규칙 · 지침 · 작업 폴더 검사가 이 실행을 봄)
   7. 열쇠 기록 `{"session", "after": 지금 기록 수}`를 실행 meta에 먼저 쓰고, 취소 깃발을 한 번 더 본 뒤(4 ~ 6번 사이에 온 취소, 로그인 확인은 최대 10초) `runner.start(s, prompt)`. 거절(409 · 429 · 503 · 400)이면 그 문구로 실패(이어 하기 됨, 남은 열쇠는 2번이 "없음"으로 넘김). 받으면 `claude_calls + 1`
@@ -271,11 +274,11 @@
   - 장별 판정 · 사유(`decisions` · `reasons`)의 검사는 `docs/gen2d.md` · `docs/yolo_detect.md`(조각 10 · 42 · 81), 공공문서의 답은 `public_docs.Docs.answer`를 지남(`docs/docs_flow.md`)
 - 흐름 세션 채팅: `POST /api/sessions/{sid}/messages`는 meta `flow`가 있는 세션이면 409
 - 진행 표시: 진행 흐름(SSE)에 싣지 않는다. 화면이 연 실행만 조회(`?after=n`), 목록은 15초(4.13절)
-- 처리는 `flows.py`, `app.py`는 HTTP로 바꾸기만(조각 5와 같음). 새 경로도 `Guard`(Host · Origin · 쿠키 입장) 아래
+- 처리는 `flow_service.py`, `flow_router.py`는 HTTP로 바꾸기만(조각 5와 같음). 새 경로도 `Guard`(Host · Origin · 쿠키 입장) 아래
 
 ### 4.13 화면
 
-- 흐름 실행 화면은 `static/runs.js`(Docs 작업 목록 · 단계 탭 · 승인 줄, 생김새는 `docs/docs_flow.md` 조각 22 · 49). `yolo_synth` 실행은 Yolo Detect 화면이 다룬다(`docs/yolo_detect.md`)
+- 흐름 실행 화면은 `frontend/static/runs.js`(Docs 작업 목록 · 단계 탭 · 승인 줄, 생김새는 `docs/docs_flow.md` 조각 22 · 49). `yolo_synth` 실행은 Yolo Detect 화면이 다룬다(`docs/yolo_detect.md`)
 - 엔진 쪽에서 지키는 것
   - import는 같은 출처 `/static/<있는 파일>.js`만(`jobs.js`의 `el` · `request`(401이면 입장 화면) 등, 시험 9)
   - 글은 모두 `textContent` · 글자 노드, 속성은 코드에 적은 값과 칸 범위뿐. 승인 내용(Claude 글 포함)은 글자로만
@@ -308,7 +311,7 @@
 |---|---|
 | `graph.py`는 상황판 프로세스 안에서 돈다(문지기 밖, 토큰 · 설정을 읽을 수 있는 권한) | 등록표의 고정 경로(저장소 코드)의 원본만 컴파일해 불러옴(`__pycache__`의 pyc는 쓰지 않음). 세션 거부 `Edit(//mnt/data0/agent-dash/workflows/**/*.py)` · `Bash(*workflows/*graph.py*)` + 조각 3 `write_outside`. 흐름 코드는 PC에서 git으로만 바꾼다. 한계: 같은 계정이라 거부 규칙은 실수 방지 수준(상대 경로 셸 쓰기 등은 비켜 감) |
 | 사람이 보지 않는 Claude 턴 | 단계마다 `--tools`로 줄임(가짜 가이드는 도구 없음), 실행당 호출 상한, 문지기 그대로, 프롬프트 막는 슬래시 검사, 대화는 세션 목록에서 볼 수 있음 |
-| 체크포인트 역직렬화(DB에 쓸 수 있으면 코드 실행) | 엄격 msgpack(안전한 형만) · pickle 대체 꺼짐. 같은 계정 세션은 거부 규칙 `Read(…/dashboard/var/**)` · `Bash(*dashboard/var*)`(실수 방지)만 막는다 |
+| 체크포인트 역직렬화(DB에 쓸 수 있으면 코드 실행) | 엄격 msgpack(안전한 형만) · pickle 대체 꺼짐. 같은 계정 세션은 거부 규칙 `Read(…/backend/var/**)` · `Bash(*backend/var*)`(실수 방지)만 막는다 |
 | LangSmith로 자료가 나감 | 추적 이름 3개(`LANGSMITH_TRACING_V2` · `LANGCHAIN_TRACING_V2` · `LANGSMITH_TRACING`)를 import 전에 `false`로 덮어씀(판정 차례는 4.1절, 시험 24), 키는 두지 않음(키가 없어도 경고만 내고 보내기를 막는 장치가 아님), 배치 때 바깥 연결 확인 |
 | Claude 단계가 다른 턴의 답을 씀(시작 거절 뒤 같은 세션에서 돈 다른 턴 등) | 판정 함수가 `after` 뒤 이 프롬프트의 `user` 기록과 그 턴의 끝 상태만 봄, 흐름 세션은 보기만 |
 | 같은 실행을 두 탭에서 승인 · 이어 하기, 시작 요청이 거의 같이 옴 | 상태 검사 · 바꾸기 · 넣기를 실행 잠금 한 번 안에서, 두 번째는 409 |
@@ -367,7 +370,7 @@
 | 7(다) | 턴 도중 로그인이 끝나 턴 실패 -> 다시 확인해 "로그인 필요"(이어 하기 됨) | - | - |
 | 8 | 세션 `tools` · `flow` 칸: 없음이면 `--tools` 안 줌, `""`면 줌, 이상한 값은 턴 시작 400, 흐름 세션에 채팅 보내기 409 | - | - |
 | 9 | 정적 · 경로 검사(`test_web.py`): `runs.js` 금지 단어 · import 대상 · 파일 목록 · 태그, 흐름 경로 401/403(`{rid}`는 규칙 경로와 같은 바꿈 값, `Guard`가 경로 값을 보기 전에 막음) | - | - |
-| 9(나) | 화면 동작(node `tests/runs.test.mjs`, 가짜 DOM · fetch, `test_web.py`가 돌림): 승인 대기 -> 승인 상자 · 취소 보임, 승인 내용은 글자 그대로, 거부 요청 `{action, feedback}` / 이어 갈 수 있는 실패 -> [이어 하기] · [취소], 이어 갈 수 없는 실패 -> 버튼 없음 | - | - |
+| 9(나) | 화면 동작(node `frontend/tests/runs.test.mjs`, 가짜 DOM · fetch, `test_web.py`가 돌림): 승인 대기 -> 승인 상자 · 취소 보임, 승인 내용은 글자 그대로, 거부 요청 `{action, feedback}` / 이어 갈 수 있는 실패 -> [이어 하기] · [취소], 이어 갈 수 없는 실패 -> 버튼 없음 | - | - |
 | 10 | 노드 이름 = 등록표 단계 이름 | O | - |
 | 11 | 승인에서 멈춤: 승인 대기 · ask 시도 1 · 검사 통과, 단계 시작/끝 기록, Claude 1번 · 작업 1개 | O | - |
 | 12 | 승인 -> 끝, `saved.json`, Claude 1번 · 작업 1개 그대로(재개가 일을 다시 안 함) | O | - |
@@ -421,7 +424,7 @@
 
 | # | 물음 | 정한 것 | 이유 |
 |---|---|---|---|
-| 1 | LangGraph 내려받기(`langgraph==1.3.0` · `langgraph-checkpoint-sqlite==3.1.3` + 딸린 패키지, PC 시험 venv · GPU 서버 `dashboard/.venv`) | (가) 구현 시작 때 PC venv에 받기 | 승인 멈춤 · 재개 · 실패 길을 PC에서 돌린 뒤 배치 |
+| 1 | LangGraph 내려받기(`langgraph==1.3.0` · `langgraph-checkpoint-sqlite==3.1.3` + 딸린 패키지, PC 시험 venv · GPU 서버 `backend/.venv`) | (가) 구현 시작 때 PC venv에 받기 | 승인 멈춤 · 재개 · 실패 길을 PC에서 돌린 뒤 배치 |
 | 2 | 흐름 1회당 Claude 호출 상한. 흐름마다 등록표 칸 `claude_max` | 가짜 흐름 10 | 가짜 흐름은 많아야 3번. 다른 흐름 값은 그 흐름이 정함(`yolo_synth` 0 · `public_docs` 32) |
 | 3 | 검수(QA) 스킬 실측: 도구를 줄인 `claude -p`에서 `/qa-<분야>`가 불리는지, 2.1.339에 없는 Grep · Glob을 `--tools`에 넣을 때의 처리. 실제 claude 1턴(Sonnet · `--effort low`, 임시 스킬) | (가) 이 엔진 배치 확인에 1턴(엔진 쪽 새 세션 · 판정 형식은 첫 검수 흐름에서) | 처음 계획 범위대로이고 조각 11 설계가 이 실측을 따른다. 코드 없이 1턴 |
 | 4 | 운영(GPU 서버)의 가짜 흐름 가이드 단계가 실제 Claude를 부를지("가짜 단계 = 정해진 답"이라는 뜻과 다름) | (가) 부름(Sonnet · 도구 없음 · 시도마다 1턴) | 흐름 턴의 길을 실제로 확인할 수 있고, 실제 호출은 그때마다 확인받음 |
@@ -429,7 +432,7 @@
 ## 8. 설치본에서 확인한 것(PC, `langgraph` 1.3.0 · `langgraph-checkpoint-sqlite` 3.1.3)
 
 - `SqliteSaver`: 자체 `threading.Lock` · 처음 커서에서 `setup()` 저절로(WAL + 표 만들기) · 커서마다 커밋
-- 엄격 msgpack 값은 import 때 `checkpoint/serde/_msgpack.py`가 읽음 -> `flows.py` 맨 위에서 덮어씀(시험 24). 엄격 모드에서 승인 내용 · 재개 값이 복원됨(엔진 시험)
+- 엄격 msgpack 값은 import 때 `checkpoint/serde/_msgpack.py`가 읽음 -> `flow_service.py` 맨 위에서 덮어씀(시험 24). 엄격 모드에서 승인 내용 · 재개 값이 복원됨(엔진 시험)
 - 노드 예외 뒤 `invoke(None)`은 실패한 노드만 다시 돎(18 · 26, 탐침). 노드 안의 사용자 예외는 감싸이지 않고 올라옴
 - `invoke` 안의 `sqlite3` 오류도 감싸이지 않고 올라오고 그 단계의 쓰기는 버려짐(탐침: 실행 도중 잠김). 시험 21의 잠김은 `invoke` 전 `saver.get_tuple`에서 같은 오류("체크포인트 DB 오류: database is locked")
 - 체크포인트 없는 thread에 `invoke(None)`은 `EmptyInputError`(탐침, 코드는 기대지 않음)

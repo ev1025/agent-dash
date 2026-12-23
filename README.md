@@ -54,7 +54,7 @@ AI 코딩 에이전트를 GPU 서버에서 쓰면 세 가지가 불편하다. �
 | 칸 | 화면 영역이나 입력란. "작업 칸" · "엄격 칸"은 격리 실행 공간 |
 | 묶음 | systemd 범위(scope) 또는 이미지 여러 장의 배치 |
 | 열쇠 | 같은 일을 두 번 하지 않게 하는 식별값(멱등 키) |
-| 가짜 claude | 시험용 모의 CLI(`dashboard/tests/fake_claude.py`) |
+| 가짜 claude | 시험용 모의 CLI(`backend/tests/fake_claude.py`) |
 | 실측 / 미실측 | 실제 환경에서 확인함 / 아직 확인하지 못함 |
 
 </details>
@@ -131,24 +131,32 @@ flowchart TD
 
 | 구성 요소 | 파일 | 하는 일 |
 |---|---|---|
-| 웹 서버 | `dashboard/app.py` | 요청 검사, API, 진행 상황 전송(SSE) |
-| 턴 실행기 | `dashboard/turns.py` | 세션 관리, `claude -p` 실행, 시작 이벤트 검사, 기록과 복원 |
-| 게이트 | `dashboard/hook_gate.py` · `policy.py` · `claude_settings.json` | 실행 직전 훅, 규칙 판단, 고정 거부 목록 |
-| 작업 실행기 | `dashboard/jobs.py` | 등록된 도구를 격리 실행, GPU 확인과 양보, 결과 파일 |
-| 워크플로 엔진 | `dashboard/flows.py` · `workflows/*/graph.py` | 단계 그래프, 체크포인트, 사람 승인 |
-| 문서 만들기 | `dashboard/public_docs.py` · `tools/docs/` | 자료에서 글 뽑기, 초안 검사, DOCX · PPTX 만들기 |
-| 합성 이미지 | `dashboard/synth.py` · `tools/design/` | 3D 자세 편집, 깊이 조건 생성, 장마다 판정 |
-| 화면 | `dashboard/static/` | 빌드 없는 HTML · ES 모듈 · CSS |
+| 웹 서버 | `backend/main.py` · `backend/app/api/` · `backend/app/core/` | 서비스 잇기, 기능마다 나눈 API, 요청 검사, 진행 상황 전송(SSE) |
+| 턴 실행기 | `backend/app/services/turn_service.py` | 세션 관리, `claude -p` 실행, 시작 이벤트 검사, 기록과 복원 |
+| 게이트 | `backend/hook_gate.py` · `backend/app/services/policy_service.py` · `backend/claude_settings.json` | 실행 직전 훅, 규칙 판단, 고정 거부 목록 |
+| 작업 실행기 | `backend/app/services/job_service.py` | 등록된 도구를 격리 실행, GPU 확인과 양보, 결과 파일 |
+| 워크플로 엔진 | `backend/app/services/flow_service.py` · `workflows/*/graph.py` | 단계 그래프, 체크포인트, 사람 승인 |
+| 문서 만들기 | `backend/app/services/public_docs_service.py` · `tools/docs/` | 자료에서 글 뽑기, 초안 검사, DOCX · PPTX 만들기 |
+| 합성 이미지 | `backend/app/services/synth_service.py` · `tools/design/` | 3D 자세 편집, 깊이 조건 생성, 장마다 판정 |
+| 화면 | `frontend/static/` | 빌드 없는 HTML · ES 모듈 · CSS |
 | 운영 도구 | `deploy/` | systemd 서비스, SSH 터널 자동 유지, 상태 백업, 푸시 전 비밀값 검사 |
 
 ### 2.4 폴더 구조
 
 ```text
 .
-├── dashboard/         # 서버와 화면
-│   ├── *.py           # 서버 모듈
+├── backend/           # 서버
+│   ├── main.py        # 진입점: 설정 읽기, 서비스 잇기, 경로 등록
+│   ├── app/
+│   │   ├── api/       # 기능마다 경로 파일 하나(HTTP 로 바꾸기만)
+│   │   ├── services/  # 기능 본체: 턴 · 게이트 규칙 · 작업 · 흐름 · 문서 · 합성
+│   │   ├── schemas/   # 요청 본문 모양과 검사
+│   │   └── core/ · dependencies/ · utils/   # 설정과 요청 검사 · 서비스 건네주기 · 도우미
+│   ├── hook_gate.py   # 실행 직전 훅
+│   └── tests/         # 파이썬 시험, 모의 CLI
+├── frontend/
 │   ├── static/        # 화면
-│   └── tests/         # 파이썬 · 화면 스크립트 시험, 모의 CLI
+│   └── tests/         # 화면 스크립트 시험
 ├── workflows/         # 흐름마다 그래프와 에이전트 지침(public_docs · yolo_synth · sample)
 ├── tools/             # 작업 실행기가 돌리는 도구(docs · design · sample)
 ├── deploy/            # 서비스 파일 · 터널 · 백업 · 푸시 전 검사
@@ -185,7 +193,7 @@ flowchart TD
 | 화면 | 순수 HTML · JavaScript(ES 모듈) · CSS. 프레임워크 · 빌드 · 외부 CDN 없음 |
 | 시험 | pytest 8 이상, httpx 0.27 이상, `node --test`(Node 22 이상) |
 
-- git 에는 코드 · 문서 · 화면 그림만 둔다. 상태 폴더(`dashboard/var/`), 작업 폴더, 기기 전용 설정(`deploy/*.local.*`)은 추적하지 않는다
+- git 에는 코드 · 문서 · 화면 그림만 둔다. 상태 폴더(`backend/var/`), 작업 폴더, 기기 전용 설정(`deploy/*.local.*`)은 추적하지 않는다
 
 <br>
 
@@ -218,7 +226,7 @@ flowchart TD
 | `grep -rn kill src/` | 막힘: kill로 프로세스 끄기 막기 | 오탐. 위험한 명령을 놓치는 것보다 낫다고 보고 두었다 |
 
 - 위 표는 화면에서 켜고 끄는 규칙 10개의 결과다
-- 이와 별도로 고정 거부 규칙 82개(설정 파일 고치기, 토큰 읽기, `sudo` 등)를 Claude Code 의 거부 목록으로 넘겨 늘 켜 둔다. 이쪽은 CLI 가 명령과 경로의 모양으로 맞춰 본다
+- 이와 별도로 고정 거부 규칙 83개(설정 파일 고치기, 토큰 읽기, `sudo` 등)를 Claude Code 의 거부 목록으로 넘겨 늘 켜 둔다. 이쪽은 CLI 가 명령과 경로의 모양으로 맞춰 본다
 - 워크플로에서 도는 세션에는 쓸 수 있는 도구와 폴더를 더 좁힌 규칙을 더한다
 
 ### 4.3 작동 근거
@@ -266,9 +274,9 @@ flowchart TD
 
 | 환경 | 파이썬 시험(`pytest`) | 화면 스크립트 시험(`node --test`) |
 |---|---|---|
-| 윈도우 11 · Python 3.12 | 1,615 통과 · 실패 0 · 건너뜀 109 | 180 통과 · 실패 0 |
-| 리눅스(Ubuntu 24.04, WSL2) · Python 3.12 | 1,647 통과 · 실패 0 · 건너뜀 77 | 돌리지 않음(Node 없음) |
-| 리눅스(같은 환경) · Python 3.11 | 1,647 통과 · 실패 0 · 건너뜀 77 | 돌리지 않음(Node 없음) |
+| 윈도우 11 · Python 3.12 | 1,616 통과 · 실패 0 · 건너뜀 109 | 180 통과 · 실패 0 |
+| 리눅스(Ubuntu 24.04, WSL2) · Python 3.12 | 1,648 통과 · 실패 0 · 건너뜀 77 | 돌리지 않음(Node 없음) |
+| 리눅스(같은 환경) · Python 3.11 | 1,648 통과 · 실패 0 · 건너뜀 77 | 돌리지 않음(Node 없음) |
 
 - **윈도우에서 건너뛴 109개**: 3D 엔진 64(저장소에 없는 생성 코드와 Blender 가 필요), 리눅스 전용 기능 44(bubblewrap · 유닉스 소켓 · 프로세스 신호), PDF 도구 poppler 1
 - **리눅스에서 건너뛴 77개**: 3D 엔진 65, Node 9, poppler 1, 윈도우 전용 1, systemd 사용자 버스 1
@@ -276,7 +284,7 @@ flowchart TD
 
 **게이트가 고장 났을 때**
 
-`dashboard/tests/test_gate.py` 가 모의 CLI 로 되풀이해 확인하는 결과다. 훅의 비정상 종료 · 시간 초과와 깨진 설정 파일은 실제 CLI(2.1.339)로도 확인했다.
+`backend/tests/test_gate.py` 가 모의 CLI 로 되풀이해 확인하는 결과다. 훅의 비정상 종료 · 시간 초과와 깨진 설정 파일은 실제 CLI(2.1.339)로도 확인했다.
 
 | 고장 | 결과 |
 |---|---|
@@ -328,7 +336,7 @@ flowchart TD
 
 ```bash
 git clone https://github.com/ev1025/agent-dash.git
-cd agent-dash/dashboard
+cd agent-dash/backend
 python -m venv .venv                    # 파이썬 3.11 이상
 source .venv/bin/activate               # PowerShell: .venv\Scripts\Activate.ps1
 pip install "fastapi>=0.115" "uvicorn>=0.30" "pytest>=8" "httpx>=0.27" langgraph==1.3.0 langgraph-checkpoint-sqlite==3.1.3 python-docx==1.2.0 python-pptx==1.0.2 pypdf==7.3.1
@@ -342,7 +350,7 @@ pip install "fastapi>=0.115" "uvicorn>=0.30" "pytest>=8" "httpx>=0.27" langgraph
 
 ```json
 {
-  "claude_cmd": ["<저장소>/dashboard/.venv/bin/python", "<저장소>/dashboard/tests/fake_claude.py", "--ctl", "/tmp/demo/ctl.json"],
+  "claude_cmd": ["<저장소>/backend/.venv/bin/python", "<저장소>/backend/tests/fake_claude.py", "--ctl", "/tmp/demo/ctl.json"],
   "allowed_hosts": ["127.0.0.1:8765"],
   "work_dirs": ["/tmp/demo/work"],
   "bwrap": null
@@ -361,8 +369,8 @@ pip install "fastapi>=0.115" "uvicorn>=0.30" "pytest>=8" "httpx>=0.27" langgraph
 ```
 
 ```bash
-AGENT_DASH_VAR=/tmp/demo python -m uvicorn app:create_app --factory --host 127.0.0.1 --port 8765
-# PowerShell: $env:AGENT_DASH_VAR = "C:/demo"; python -m uvicorn app:create_app --factory --host 127.0.0.1 --port 8765
+AGENT_DASH_VAR=/tmp/demo python -m uvicorn main:create_app --factory --host 127.0.0.1 --port 8765
+# PowerShell: $env:AGENT_DASH_VAR = "C:/demo"; python -m uvicorn main:create_app --factory --host 127.0.0.1 --port 8765
 ```
 
 - `http://127.0.0.1:8765` 를 열고 `/tmp/demo/token` 의 값을 넣는다
@@ -371,10 +379,11 @@ AGENT_DASH_VAR=/tmp/demo python -m uvicorn app:create_app --factory --host 127.0
 
 ### 6.2 시험
 
-가상환경을 켠 채 `agent-dash/dashboard` 에서 돌린다.
+가상환경을 켠 채 `agent-dash/backend` 에서 시작한다.
 
 ```bash
 python -m pytest                  # 서버 · 게이트 · 작업 · 워크플로
+cd ../frontend
 node --test tests/*.test.mjs      # 화면 스크립트(Node 22 이상)
 ```
 
@@ -382,7 +391,7 @@ node --test tests/*.test.mjs      # 화면 스크립트(Node 22 이상)
 
 - 준비물: 로그인된 Claude Code, `uv`, `bubblewrap`, systemd 사용자 서비스
 - 순서와 확인 목록, PC · 휴대폰의 SSH 설정은 [docs/usage.md](docs/usage.md) 에 있다
-- 공용 디스크 자리(`/mnt/data1` ~ `/mnt/data4`)와 "GPU 0 만 쓴다"는 규칙은 만들 때 쓴 서버에 맞춘 값이다. 다른 서버라면 `dashboard/` 의 `policy.py` · `claude_settings.json` · `session_rules.md`(디스크 자리와 GPU 번호), `turns.py` · `jobs.py`(GPU 번호)에서 바꾼다. 설정 파일로는 바꿀 수 없다
+- 공용 디스크 자리(`/mnt/data1` ~ `/mnt/data4`)와 "GPU 0 만 쓴다"는 규칙은 만들 때 쓴 서버에 맞춘 값이다. 다른 서버라면 `backend/` 의 `claude_settings.json` · `session_rules.md` 와 `backend/app/services/` 의 `policy_service.py`(디스크 자리와 GPU 번호), `turn_service.py` · `job_service.py`(GPU 번호)에서 바꾼다. 설정 파일로는 바꿀 수 없다
 
 <br>
 

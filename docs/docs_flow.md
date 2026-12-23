@@ -1,14 +1,14 @@
 # Docs 흐름 · 화면
 
 - 계획서 · 보고서 · 발표 자료 한 건(프로젝트)을 자료 올리기 -> 요약 -> 초안 -> 디자인으로 만들고, 단계가 넘어갈 때마다 사람이 승인하는 흐름(`public_docs`)과 그 화면(상황판 왼쪽 메뉴 Docs)
-- 코드: 흐름 `workflows/public_docs/graph.py`(지침 `doc_common_rules.md` · 검수 기준 `doc_qa.md` · 흐름 규칙 `hooks.json`, 문서 꼴 `doc_word_rules.md` · 디자인 지침 `doc_ppt_rules.md`는 `docs/docs_deck.md`), 상황판 쪽 `dashboard/public_docs.py`(프로젝트 · 올리기 · 글 검사 · 판정 · 버전 · 직접 고치기) · `dashboard/cite.py`(근거 자리 찾기), 등록 `dashboard/flows.py` `FLOWS["public_docs"]`, HTTP `dashboard/app.py` `/api/docs`, 도구 `tools/docs/extract.py`(글 뽑기 · 표지 낱말) · `convert.py`(초안 -> docx · pptx · PDF · 장 그림 · HTML), 화면 `dashboard/static/docs.js` · `runs.js` · `inplace.js` · `docs.css`
+- 코드: 흐름 `workflows/public_docs/graph.py`(지침 `doc_common_rules.md` · 검수 기준 `doc_qa.md` · 흐름 규칙 `hooks.json`, 문서 꼴 `doc_word_rules.md` · 디자인 지침 `doc_ppt_rules.md`는 `docs/docs_deck.md`), 상황판 쪽 `backend/app/services/public_docs_service.py`(프로젝트 · 올리기 · 글 검사 · 판정 · 버전 · 직접 고치기) · `backend/app/utils/cite.py`(근거 자리 찾기), 등록 `backend/app/services/flow_service.py` `FLOWS["public_docs"]`, HTTP `backend/app/api/public_docs_router.py` `/api/docs`, 도구 `tools/docs/extract.py`(글 뽑기 · 표지 낱말) · `convert.py`(초안 -> docx · pptx · PDF · 장 그림 · HTML), 화면 `frontend/static/docs.js` · `runs.js` · `inplace.js` · `docs.css`
 - 발표 자료 디자인 단계(코드 짜기 · 만들기 · 보고 고치기) · 장 글 직접 고침 · 장 측정 · 분위기 서식 · Word 문서 꼴은 `docs/docs_deck.md`(조각 20 · 27 · 45 · 47 · 57 · 70 · 77 · 85 · 87 · 89 · 90), 흐름 엔진 규약은 `docs/flows.md`(조각 9), 규칙 · 훅은 `docs/rules.md`(조각 3), 작업 실행기는 `docs/jobs.md`(조각 5)
 
 ## 1. 핵심
 
 - 흐름 1개: 요약 · 목차(Opus) -> 요약 승인 -> 초안(Opus) -> 초안 승인 -> (발표 자료면 디자인) -> 검사(글 검사 + 변환 · 장 측정 · 쪽 수) -> 검수(새 세션 Opus, `Read`만) -> 디자인 승인 · 내려받기. 시도 수는 조각 9의 뜻(첫 시도 포함 3번)
 - 대외비의 경계는 하나다: GPU 서버에 올리지 않는다(대외비 거절 · 넣어도 되는 등급 검사 · 저장 전 표지 검사). 훅 · 거부 규칙 · 키워드 검사는 실수를 줄일 뿐 보안 경계가 아니다
-- Claude는 원본을 읽지 않는다: 원본 · 서식은 `dashboard/var/docs/`(기존 고정 거부 줄이 덮음)에 두고, Claude가 읽는 것은 서버가 뽑은 글(`text/`) · 요약 · 목차 · 초안 · 검사 결과 · 만든 장뿐이다
+- Claude는 원본을 읽지 않는다: 원본 · 서식은 `backend/var/docs/`(기존 고정 거부 줄이 덮음)에 두고, Claude가 읽는 것은 서버가 뽑은 글(`text/`) · 요약 · 목차 · 초안 · 검사 결과 · 만든 장뿐이다
 - 공공문서 차례는 `Read` · `Write` · `Edit`만(검수는 `Read`만) 주고, `hooks.json` 허용 목록 규칙 1개로 정한 경로 밖을 막고, 시작 이벤트로 도구 · MCP를 확인한다. 셸이 없어 "이름 없이 읽기"가 생기지 않는다
 - 숫자 · 수식어는 원문에서만 찾는 방법으로 대조하고, 검수가 댄 근거 인용도 원문에 실제로 있는지 흐름이 확인한다
 - 앞 조각을 그대로 쓴다: 엔진 · 승인 · 이어 하기는 조각 9, 변환은 조각 5 작업(조각 6 `fixed`), 훅은 조각 3
@@ -47,7 +47,7 @@ Claude가 닿는 작업 폴더와 서버만 쓰는 보관 폴더로 나눈다
   check/<바퀴>-<시도>.json     검사 결과(흐름이 씀)                                  Claude 읽기
   qa/<바퀴>-<시도>.json        검수 판정 해석(흐름이 씀)
   deck/                       발표 자료 디자인 자리(build.py · 장 그림 · 측정표, docs/docs_deck.md)
-<저장소>/dashboard/var/docs/<프로젝트>/        보관 폴더(var 700, 고정 거부 줄이 덮음)
+<저장소>/backend/var/docs/<프로젝트>/        보관 폴더(var 700, 고정 거부 줄이 덮음)
   project.json                이름 · 세션 id · 작업 폴더를 쓰는 실행 id(run) · 파일 목록 · 작성 중(draft)
   input/<원래 이름>            올린 원본
   template/<이름>              서식(docx 1개 · pptx 1개까지)
@@ -238,7 +238,7 @@ analyze(Opus, 프로젝트 세션) -> toc_gate(사람) -> draft(Opus, 같은 세
 - 시작 이벤트 검사: `tools`가 준 목록 안이고 `mcp_servers`가 비었는지. 아니면 그 차례를 바로 끄고 흐름 실패 "도구 구성이 다릅니다: <이름>". meta `tools`가 있는 모든 흐름 차례에 걸린다(조각 9 가이드 차례 `--tools ""`도 `init.tools`가 비어야 함)
   - MCP: claude.ai 커넥터는 기존 환경변수로 꺼지고, 서버에 플러그인을 깔지 않는 것을 전제로 한다. 그래서 `--setting-sources project,local`은 더하지 않고, MCP 서버가 보이면 이 검사가 차례를 끈다
 - 흐름 규칙 `hooks.json`(5절): 정한 읽기 · 쓰기 밖 도구 · 경로는 모두 막는다. 조각 3의 전체 규칙과 함께 보고 하나라도 막으면 막는다. 훅은 실패하면 막는 쪽
-- 설정 파일의 같은 경로 읽기 거부: 원본 자리(`var/`)의 기존 고정 거부 줄 `Read(//<저장소>/dashboard/var/**)` · `Bash(*dashboard/var*)`(새 줄 없음). `<저장소>`는 턴 설정을 쓸 때 실제 저장소 자리로 바뀌고, 상태 폴더를 `AGENT_DASH_VAR`로 옮겼으면 그 폴더 읽기 거부도 더해진다(`policy.Policy.deny_rules`)
+- 설정 파일의 같은 경로 읽기 거부: 원본 자리(`var/`)의 기존 고정 거부 줄 `Read(//<저장소>/backend/var/**)` · `Bash(*backend/var*)`(새 줄 없음). `<저장소>`는 턴 설정을 쓸 때 실제 저장소 자리로 바뀌고, 상태 폴더를 `AGENT_DASH_VAR`로 옮겼으면 그 폴더 읽기 거부도 더해진다(`policy.Policy.deny_rules`)
 - 고정 거부 `Edit(//<저장소>/workflows/*/*.md)`(흐름 지침 · 검수 기준, 조각 7 `CLAUDE.md` 줄과 함께), 셸 거부 `Bash(*workflows/*.md*)`
 - 깨진 설정 파일이 훅을 말없이 빼는 경우는 조각 3의 띄우기 전 설정 검사 · 훅 빠짐 감지에 기댄다
 
@@ -348,7 +348,7 @@ analyze(Opus, 프로젝트 세션) -> toc_gate(사람) -> draft(Opus, 같은 세
 ### 7.1 변환 도구(`tools/docs/convert.py`, 문서 docx)
 
 - 조각 5 약속대로 `<실행기> convert.py --config <작업>/job.json --out <작업>/out`
-  - 등록 `jobs.DOCS`(`docs_convert`): 칸 `project`(`text`, 80자) · `slides`(`bool`) · 로고 · 팀 · 작성자(`COVER`, 발표 자료 만들기와 같은 칸), `gpu: False` · `threads: 1` · `net: False`(네트워크 끔) · `tmpfs`(LibreOffice 통신 파일 자리). 두 폴더(`fixed` `{"root", "store"}`, 로고 폴더 `logo_dir`도)는 `jobs.tools(cfg)`가 `cfg["docs_root"]` · `cfg["docs_store"]`로 만들고 요청으로는 넣지 못한다. 두 칸은 `create_app`이 넣고 config로는 받지 않는다(보관 폴더가 `var/` 아래라 모듈 상수로 둘 수 없음)
+  - 등록 `jobs.DOCS`(`docs_convert`): 칸 `project`(`text`, 80자) · `slides`(`bool`) · 로고 · 팀 · 작성자(`COVER`, 발표 자료 만들기와 같은 칸), `gpu: False` · `threads: 1` · `net: False`(네트워크 끔) · `tmpfs`(LibreOffice 통신 파일 자리). 두 폴더(`fixed` `{"root", "store"}`, 로고 폴더 `logo_dir`도)는 `jobs.tools(cfg)`가 `cfg["docs_root"]` · `cfg["docs_store"]`로 만들고 요청으로는 넣지 못한다. 두 칸은 `core/config.py`의 `load`가 넣고 config로는 받지 않는다(보관 폴더가 `var/` 아래라 모듈 상수로 둘 수 없음)
   - 도구가 프로젝트 이름 규칙 · 두 폴더 있음을 다시 보고 아니면 종료 2. 두 폴더는 읽기만, 쓰기는 `out/` · `TMPDIR`
   - 순서: 초안 모으기(`draft/[0-9][0-9]_*.md` 이름 순, 빈 파일 건너뜀) -> docx(서식이 있으면 서식 사본, 없으면 `doc_look.py` 꼴, `docs/docs_deck.md`) -> `soffice --headless --convert-to pdf`(사용자 프로필은 작업마다 `TMPDIR` 아래, 시간 상한) -> 쪽 수 -> 장 그림 `pages/p-<n>.png`(`pdftoppm`, 긴 변 1280 · 200장까지) -> HTML -> 결과 줄 `{"result": {"pages", "files", "warnings", "inputs"}}`
   - `soffice`가 없으면 PDF · 쪽 수 없이 문서만 내고 경고("쪽 수는 윈도우에서")
@@ -394,7 +394,7 @@ analyze(Opus, 프로젝트 세션) -> toc_gate(사람) -> draft(Opus, 같은 세
 | `doc_ppt_rules.md` | 발표 자료 디자인 | 지침 파일 |
 | `doc_qa.md` | 검수 | 지침 파일 |
 
-  - 세션에 옛 이름이 남아 있어도 된다: 흐름이 차례마다 지시문 이름을 세션에 다시 넣는다(`flows.py` `claude()`)
+  - 세션에 옛 이름이 남아 있어도 된다: 흐름이 차례마다 지시문 이름을 세션에 다시 넣는다(`flow_service.py` `claude()`)
   - 이름을 바꿔 서버에 반영할 때는 받기와 재시작을 붙여서 한다(떠 있는 상황판은 옛 이름으로 찾는다)
   - `doc_word_rules.md`의 노란 상자 낱말은 변환 도구(`doc_look.WARN`)와 같다: `주의` · `유의` · `경고` · `금지` · `위험`(조각 94)
 
@@ -426,7 +426,7 @@ analyze(Opus, 프로젝트 세션) -> toc_gate(사람) -> draft(Opus, 같은 세
 
 ## 9. API
 
-모두 기존 요청 검사(Host · Origin · 쿠키 · 본문 상한)를 거친다. 처리는 `public_docs.py`, `app.py`는 HTTP로 바꾸기만
+모두 기존 요청 검사(Host · Origin · 쿠키 · 본문 상한)를 거친다. 처리는 `public_docs_service.py`, `public_docs_router.py`는 HTTP로 바꾸기만
 
 | 경로 | 받는 것 | 돌려줌 | 거절 |
 |---|---|---|---|
@@ -471,7 +471,7 @@ analyze(Opus, 프로젝트 세션) -> toc_gate(사람) -> draft(Opus, 같은 세
 - 승인 · 저장 오류 줄(`#flows-err` · `#drafts-err`)은 목록 칸 안에 있어, 좁은 창의 작업 · 작성 화면에서도 오류가 있으면 그 줄만 보이고 없으면 칸째 숨는다
 - 다른 작업을 열면 맨 위부터 보인다(PC도 같음, `choose`가 스크롤을 0으로)
 - 이름: 실행은 화면에서 `작업`(목록 `작업`, [작업 취소])
-- 색은 `main.css`에 있는 값만, Docs 화면 모양은 `static/docs.css`(`.docs` 아래로 한정). 값 · 부품은 `docs/ui.md`
+- 색은 `main.css`에 있는 값만, Docs 화면 모양은 `frontend/static/docs.css`(`.docs` 아래로 한정). 값 · 부품은 `docs/ui.md`
 
 ### 10.2 왼쪽 목록(`runs.js`)
 
@@ -596,7 +596,7 @@ analyze(Opus, 프로젝트 세션) -> toc_gate(사람) -> draft(Opus, 같은 세
 
 ### 10.9 직접 고치기(화면, 조각 41 · 63)
 
-- 고칠 수 있는 파일(3.9 `EDIT`과 같은 표, `docs.js` `EDIT`)이면 단추 없이 바로 친다. 누른 자리에 커서, 보이는 모양은 바뀌지 않는다(`static/inplace.js`, contenteditable)
+- 고칠 수 있는 파일(3.9 `EDIT`과 같은 표, `docs.js` `EDIT`)이면 단추 없이 바로 친다. 누른 자리에 커서, 보이는 모양은 바뀌지 않는다(`frontend/static/inplace.js`, contenteditable)
   - `이름: 값` 표: 값마다 한 칸. 이름(근거 자료 · 요구 항목 · 쪽 배분)은 고치지 않음(다음 단계가 읽는 이름)
   - 그 밖(글머리 · 번호 · 문단): 카드 글 전체가 한 칸
   - 글머리에서 Enter는 새 항목, 맨 앞 Backspace는 앞 항목과 합침, Ctrl+Z는 브라우저 것 그대로. 빈 항목에서 Enter · 첫 항목 맨 앞 Backspace는 막음(글머리가 풀리지 않게). 굵게 같은 꾸밈 · 끌어다 놓기는 막고, 붙여 넣기는 글자만(여러 줄이면 항목 여러 개). 한글 조합 중 입력은 입력기에 맡긴다
@@ -704,9 +704,9 @@ analyze(Opus, 프로젝트 세션) -> toc_gate(사람) -> draft(Opus, 같은 세
 | 9 | 판정 해석(통과 · 실패 · 첫 줄 · JSON · 칸 모양 오류) / 인용 확인(원문에 있음 -> 확인, 지어냄 · 10자 미만 · 없는 파일 · `../toc.md` · 밖 경로 -> 근거 없음 유지) / 첫 줄 통과 + 남은 근거 없음 -> 실패 | - | - | - |
 | 10 | 흐름 규칙(`decide()` 직접): 5절의 지남 · 막음 전부, 상대 경로 + `cwd`, 다른 프로젝트, 보관 폴더 원본 | - | - | - |
 | 11 | 흐름 규칙 붙이기 · 모양: 흐름 맥락 차례에만 붙고 등록 폴더가 그 작업 폴더, 일반 세션은 안 붙음 / 모르는 칸 · `check` 종류 · 겹치는 id · 밖 글롭 -> 그 흐름만 고장 / 깨진 `hooks.json` -> 상황판은 뜨고 그 흐름 차례 도구 호출 막힘(이유) · 실행 시작 503 / 규칙 API로 흐름 규칙 끄기 404 / 규칙 화면에 읽기 전용 | - | - | - |
-| 12 | `turns.py`: 흐름 세션만 `projects/<흐름>/` 아래 작업 폴더를 받고 일반 세션은 400 / `rules` 이름 틀림 · 없는 파일 400 / 인자의 지침 파일이 meta `rules`의 것 1개 / 시작 이벤트 `tools`에 준 것 밖 이름(`Bash`) · `mcp_servers` 비지 않음 -> 차례 끔 + 이유 | - | - | - |
-| 13 | `jobs.py`: `text` 칸(줄바꿈 지남 · 제어 글자 · 넘침 · 글 아님 400), `docs_convert`의 `fixed`가 `job.json`에 들어가고 요청으로는 못 넣음(400) | - | - | - |
-| 14 | `flows.py`: 등록표 / `lock`(같은 프로젝트가 승인 대기 · 이어 갈 수 있는 실패면 시작 409, 다른 프로젝트는 됨), 그런 실행 취소 -> 잠금 풀림, 프로젝트 세션에 채팅 409 | - | - | - |
+| 12 | `turn_service.py`: 흐름 세션만 `projects/<흐름>/` 아래 작업 폴더를 받고 일반 세션은 400 / `rules` 이름 틀림 · 없는 파일 400 / 인자의 지침 파일이 meta `rules`의 것 1개 / 시작 이벤트 `tools`에 준 것 밖 이름(`Bash`) · `mcp_servers` 비지 않음 -> 차례 끔 + 이유 | - | - | - |
+| 13 | `job_service.py`: `text` 칸(줄바꿈 지남 · 제어 글자 · 넘침 · 글 아님 400), `docs_convert`의 `fixed`가 `job.json`에 들어가고 요청으로는 못 넣음(400) | - | - | - |
+| 14 | `flow_service.py`: 등록표 / `lock`(같은 프로젝트가 승인 대기 · 이어 갈 수 있는 실패면 시작 409, 다른 프로젝트는 됨), 그런 실행 취소 -> 잠금 풀림, 프로젝트 세션에 채팅 409 | - | - | - |
 | 15 | 정적 · 경로 검사(`test_web.py`): `docs.js` 금지 단어 · 파일 목록, 새 경로 401 · 403, 올리기 경로만 50MiB | - | - | - |
 | 16 | 끝까지 통과: 승인 -> 초안 -> 검사 -> 검수 통과 -> 디자인 승인, Claude 3번 · 변환 1개. 인자(`calls.jsonl`): 분석 · 초안 `--tools Read,Write,Edit` · `--model opus` · `doc_common_rules.md` · 둘째는 같은 세션 `--resume`, 검수 `--tools Read` · `doc_qa.md` · 새 `--session-id`, cwd = 작업 폴더, 환경변수에 `ANTHROPIC_*` 없음 | O | - | - |
 | 17 | 요약 수정 요청 + 의견 -> 시도 2(의견이 `사용자요청.txt` 블록 · 프롬프트에), 횟수 제한 없음 · 바로 앞과 같은 의견은 보내지 않음 | O | - | - |

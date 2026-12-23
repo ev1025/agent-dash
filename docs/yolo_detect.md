@@ -2,8 +2,8 @@
 
 Design > Yolo Detect: 3D로 자세를 잡고(자세), 2D 생성 조건을 골라 샘플 두 장을 본 뒤(조건), 만든 장을 사람이 장마다 판정하는(판정) 한 탭짜리 화면과 그 서버 쪽. 승인 장은 zip 내려받기로 나간다
 
-- 화면: `dashboard/static/shell.js`(주소 · 단계 줄) · `model.js`(주소 계산) · `synth.js`(목록 · 자세 · 조건) · `pose.js`(순수 계산) · `gen.js`(조건의 샘플 · 판정 · 실행 칸) · `index.html` `#scr-design` · `main.css`
-- 서버: `dashboard/synth.py`(합성 탭: 엔진 · 미리보기 · 끌기 · 자연어 수정 · 쓴 자세 · 시작 · 판정 기록 · 승인 장 · 취소 모음 · 수정안) · `app.py`의 `/api/synth/*` · `flows.py`(`yolo_synth` 등록 · 이어 가기 검사) · `workflows/yolo_synth/`(흐름 그래프 · 지침 · 규칙) · `dashboard/video.py` · `tools/design/2d/video/compose.py`(영상 합성, 화면 없음)
+- 화면: `frontend/static/shell.js`(주소 · 단계 줄) · `model.js`(주소 계산) · `synth.js`(목록 · 자세 · 조건) · `pose.js`(순수 계산) · `gen.js`(조건의 샘플 · 판정 · 실행 칸) · `index.html` `#scr-design` · `main.css`
+- 서버: `backend/app/services/synth_service.py`(합성 탭: 엔진 · 미리보기 · 끌기 · 자연어 수정 · 쓴 자세 · 시작 · 판정 기록 · 승인 장 · 취소 모음 · 수정안) · `backend/app/api/synth_router.py`(`/api/synth/*`) · `flow_service.py`(`yolo_synth` 등록 · 이어 가기 검사) · `workflows/yolo_synth/`(흐름 그래프 · 지침 · 규칙) · `backend/app/services/video_service.py` · `tools/design/2d/video/compose.py`(영상 합성, 화면 없음)
 - 3D 엔진 자체는 `docs/pose3d.md`(조각 6), 묶음 · 자세 목록 · 분류는 `docs/pose3d.md`(조각 8 · 31 · 33), 2D 생성 · 조건 후처리 · 샘플 몸 방향 · 시작 단추 꼴은 `docs/gen2d.md`(조각 10 · 15 · 62 · 80), 흐름 엔진은 `docs/flows.md`(조각 9), 화면 값 · 부품 · 글 자리 규칙은 `docs/ui.md`
 
 ## 1. 구성 · 주소
@@ -249,14 +249,14 @@ Design > Yolo Detect: 3D로 자세를 잡고(자세), 2D 생성 조건을 골라
   "why": "원본 데이터셋 · 기존 생성 코드 · 관절 틀은 읽기만 합니다"}]
 ```
 
-- 모양: 상황판 규칙 항목(`id` · `name` · `tools` · `check` · `why`) + 검사별 칸. `check` 글자는 `policy.py`의 검사 함수 사전으로 바꿔 읽음
+- 모양: 상황판 규칙 항목(`id` · `name` · `tools` · `check` · `why`) + 검사별 칸. `check` 글자는 `policy_service.py`의 검사 함수 사전으로 바꿔 읽음
 - `protect` 판정
   - 파일 도구: 대상을 훅 입력 `cwd` 기준 실제 경로로 풀어 보호 폴더 안이면 막음. Read는 걸지 않음
   - Bash: 낱말(`=` 뒤쪽 · 짧은 옵션에 붙은 `-o<경로>`도) 중 하나라도 실제 경로가 보호 폴더 안이거나 보호 폴더의 조상이면, 모든 토막의 첫 낱말이 읽기 목록(`ls` · `cat` · `head` · `tail` · `wc` · `stat` · `file` · `du` · `cd` · `grep`, `-delete` · `-exec`가 없는 `find`, 하위 명령이 `log` · `show` · `status` · `diff` · `blame` · `ls-files` · `rev-parse` · `grep`이고 `--output` · 명령을 띄우는 옵션 `GIT_RUNS`(`-c` · `--config-env` · `-O` · `--open-files-in-pager` · `--ext-diff` · `--textconv`)이 없는 `git`)에 들고 명령 글에 `>`가 없을 때만 허용. 풀지 못한 경로는 막음
   - 예: 막힘 `rm -rf <보호>/x` · `cd <보호> && rm f` · `echo 1 > <보호>/a` · `sed -i s/a/b/ <보호>/f` · `git -C <보호> checkout .` · `python x.py --out <보호>/y` · `tee <보호>/a` / 허용 `ls <보호>` · `cat <보호>/a.json | head` · `git -C <보호> log` · Read
   - 감수: 변수 · 글롭은 풀지 못함. 조상(`/` 포함)이 적힌 읽기 목록 밖 명령도 막힘(안전 쪽). 읽기 목록 밖 프로그램은 읽기만 해도 막힘
 - 보호 폴더: 외부 생성 코드 폴더 1곳(예 `<data0>/legacy_gen`, 관절 틀 `mk_jobs.py` 포함. 이 저장소에 없는 코드라 자리에 맞게 고친다)
-- 붙이는 곳: `policy.py`가 뜰 때 `workflows/*/hooks.json`을 읽어 모양 검사. 턴 맥락을 만들 때 (가) 흐름 세션(세션 meta `flow` = 실행 id -> 흐름 이름)이거나 (나) 세션 작업 폴더가 `workflows/<이름>/` 안이면 그 흐름 목록을 붙이고, `decide()`가 전체 규칙 다음에 봄(하나라도 막으면 막음)
+- 붙이는 곳: `policy_service.py`가 뜰 때 `workflows/*/hooks.json`을 읽어 모양 검사. 턴 맥락을 만들 때 (가) 흐름 세션(세션 meta `flow` = 실행 id -> 흐름 이름)이거나 (나) 세션 작업 폴더가 `workflows/<이름>/` 안이면 그 흐름 목록을 붙이고, `decide()`가 전체 규칙 다음에 봄(하나라도 막으면 막음)
 - 등록표 `flows.FLOWS["yolo_synth"]["rules"] = ["synth_protect"]`: 그 흐름 폴더가 있는데 파일이 없거나 그 id가 빠지거나 깨졌으면 그 흐름은 "고장"(상황판은 뜨고, 그 흐름에 붙는 턴만 503 "흐름 규칙 고장: …"). 미리보기 · 묶음 · 자연어 수정(도구 0개)은 그대로
 - 고정 거부(`claude_settings.json`): `Edit(…/workflows/*/hooks.json)` · `Edit(…/workflows/*/CLAUDE.md)` · `Edit(…/workflows/*/*.md)` · `Edit(…/workflows/*/ui/**)` · `Edit(…/workflows/**/*.py)` · `Bash(*workflows/*graph.py*)` · `Bash(*workflows/*hooks.json*)` · `Bash(*workflows/*.md*)`
 - 흐름 폴더를 작업 폴더로 쓰는 일반 세션은 그 폴더를 config `work_dirs`에 넣어야 만들 수 있음(넣지 않는 것이 기본, 합성 탭 · 흐름 차례는 넣지 않아도 돎). 화면: 규칙 칸의 고정 규칙 아래 "흐름 규칙(yolo_synth) 1개" 읽기 전용 글, 고장이면 이유
@@ -475,7 +475,7 @@ Design > Yolo Detect: 3D로 자세를 잡고(자세), 2D 생성 조건을 골라
 | 샘플 확인 그만두기 | `reject` + `reasons`(후보마다, 후보가 없으면 사유 없이도) | "그만두는 사유를 보내세요" |
 | 그 밖 | `decisions` · `reasons` 없음 | "이 단계는 장별 판정을 받지 않습니다" · "이 단계는 사유를 받지 않습니다" |
 
-- 모양(`app.Resume`): `feedback` 2000자, `decisions` · `reasons`는 장 이름(200자) -> 값, 10,000개까지, 사유는 앞뒤 빈칸 뗀 1 ~ 40자
+- 모양(`flow_schema.Resume`): `feedback` 2000자, `decisions` · `reasons`는 장 이름(200자) -> 값, 10,000개까지, 사유는 앞뒤 빈칸 뗀 1 ~ 40자
 - 고친 사람 상자 `boxes`(조각 103): `{장 이름: [x0, y0, x1, y1]}`(그림 px 정수 4개, 0 이상). 갤러리 · 샘플 승인에서 후보 장의 것만, 아니면 422 "후보 장의 상자만 보내세요". 그림(1280 x 720) 밖이거나 `x0 ≥ x1` · `y0 ≥ y1`이면 422 "상자가 그림 밖이거나 뒤집혔습니다". 샘플에서 보낸 상자는 갤러리 멈춤의 `pre.boxes`로 실려 가고 갤러리 답이 최종(`docs/gen2d.md` 9.2 · 10.1절)
 - `yolo_synth`는 `queue` 흐름이라 다른 실행이 돌아도 받음(6절)
 
@@ -578,10 +578,10 @@ Design > Yolo Detect: 3D로 자세를 잡고(자세), 2D 생성 조건을 골라
 
 | 파일 | 보는 것 |
 |---|---|
-| `tests/model.test.mjs` | 새 주소 · 옛 주소(`3d` · `batch` · `2d` · `sample` · `make` · `video` · `run`) · 고르는 화면 · 알림 고리 단계 |
-| `tests/gen.test.mjs` | 단계(`detectStep`) · 탭(`tabOf`) · 목록 줄 · 꼬리표('샘플 확인') · 장 글 칸 이름 · 단위 · 판정이 다 찼는지(사유 포함) · 키 · 확대 계산(`boxLens` · `zoomAt`) · 몰린 조건 셈 |
-| `tests/synth.test.mjs` | 칸 차례 · 지운 칸 · 시작 화면 · 자동 저장 · 벗어날 때 · 목록 [최근] · 보기마다 끌기 · 화살표 키 · 확대 · [사람] 4배 축소 · 거리 고정 · 크기를 움직이면 사람도 바로 · 몸 방향판 · 눌러 보기 · 조건 보기 · 시작 단추 뜻(카드 서명 · 두 번 누름 · 뜻이 바뀐 순간) · 판정 칸 [N장 만들기] · 샘플 장별 판정 · 그만두기 확인창 · 판정 대기(사유 단추 · 기타 사유 · 바로 보냄 · [판정 다시 보내기] · [판정 보내기]) · 번호 칸 · 사유 목록 창 · 창이 열리면 키 안 받음 · 승인 장 받기 창(저장 자리 창) · 취소 탭 문구 · 수정안 · 자연어 수정 |
-| `tests/pose.test.mjs` | 자세 묶음 · 관절 목록 · 막대 눈금 · 끌 점 · 렌더 -> 배경 px · 다시 투영 · `seat` · `paste`(실제 엔진 결과 숫자 `tests/body_kp.json`과 대조) · 방향판 고리 |
+| `frontend/tests/model.test.mjs` | 새 주소 · 옛 주소(`3d` · `batch` · `2d` · `sample` · `make` · `video` · `run`) · 고르는 화면 · 알림 고리 단계 |
+| `frontend/tests/gen.test.mjs` | 단계(`detectStep`) · 탭(`tabOf`) · 목록 줄 · 꼬리표('샘플 확인') · 장 글 칸 이름 · 단위 · 판정이 다 찼는지(사유 포함) · 키 · 확대 계산(`boxLens` · `zoomAt`) · 몰린 조건 셈 |
+| `frontend/tests/synth.test.mjs` | 칸 차례 · 지운 칸 · 시작 화면 · 자동 저장 · 벗어날 때 · 목록 [최근] · 보기마다 끌기 · 화살표 키 · 확대 · [사람] 4배 축소 · 거리 고정 · 크기를 움직이면 사람도 바로 · 몸 방향판 · 눌러 보기 · 조건 보기 · 시작 단추 뜻(카드 서명 · 두 번 누름 · 뜻이 바뀐 순간) · 판정 칸 [N장 만들기] · 샘플 장별 판정 · 그만두기 확인창 · 판정 대기(사유 단추 · 기타 사유 · 바로 보냄 · [판정 다시 보내기] · [판정 보내기]) · 번호 칸 · 사유 목록 창 · 창이 열리면 키 안 받음 · 승인 장 받기 창(저장 자리 창) · 취소 탭 문구 · 수정안 · 자연어 수정 |
+| `frontend/tests/pose.test.mjs` | 자세 묶음 · 관절 목록 · 막대 눈금 · 끌 점 · 렌더 -> 배경 px · 다시 투영 · `seat` · `paste`(실제 엔진 결과 숫자 `frontend/tests/body_kp.json`과 대조) · 방향판 고리 |
 | `test_web.py` · `test_ui_design.py` · `test_ui_shell.py` | 단계 줄 · 머리줄 · 고르는 화면 · 칸 차례 · 뺀 id · 판정 칸 차례(사유 -> 승인) · 연필 · 대화 상자 마크업 · 근거 장 큰 그림 상자 · `.gen-main` 오른쪽 맞춤 · `#synth-jpick` 줄 바꿈은 PC 구간만 · 화면 기다림 > 서버 상한 · 정적 검사 |
 | `test_synth.py` | 미리보기 · 순번 · 끌기 · 그림 경로 · 자연어 수정(인자 · 거절) · 한도 · 엔진 없음 · peek · 쓴 자세 · save · look 작업 |
 | `test_gen.py` | 시작 거절 · 판정 기록 · 사유 검사(422) · 기록 줄 `reason` · `misses` · 사유 목록(기본 · 저장 · 거절 · 보이지 않는 글자 400) · 샘플 판정이 기록 · 갤러리 `pre`로 · zip 임시 파일 · 10,080장 거절 |

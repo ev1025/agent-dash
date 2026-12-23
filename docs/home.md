@@ -1,6 +1,6 @@
 # 홈 · 화면 공통
 
-첫 화면 Overview(`#home`)와 모든 화면에 붙는 머리줄 칸(사용 한도 칸 · 화면 색 단추 · 알림 종 · 서랍), 왼쪽 메뉴 접기 · 화면 색의 첫 그림. 계산은 `dashboard/static/model.js`(`homeModel` · `notices` · `drawerModel` · `limitView`), 그리기는 `static/shell.js`, 꼴은 `static/main.css`, 첫 그림 전 상태는 `static/boot.js`. 화면 공통 값 · 부품(글씨 · 칸 높이 · 둥글기 · 아이콘 · 색 · 확인창 · 대화 상자 · 접기)은 `docs/ui.md` 가 정본
+첫 화면 Overview(`#home`)와 모든 화면에 붙는 머리줄 칸(사용 한도 칸 · 화면 색 단추 · 알림 종 · 서랍), 왼쪽 메뉴 접기 · 화면 색의 첫 그림. 계산은 `frontend/static/model.js`(`homeModel` · `notices` · `drawerModel` · `limitView`), 그리기는 `frontend/static/shell.js`, 꼴은 `frontend/static/main.css`, 첫 그림 전 상태는 `frontend/static/boot.js`. 화면 공통 값 · 부품(글씨 · 칸 높이 · 둥글기 · 아이콘 · 색 · 확인창 · 대화 상자 · 접기)은 `docs/ui.md` 가 정본
 
 ## 1. Overview 틀
 
@@ -58,7 +58,7 @@
 ### 4.1 흐름 줄 하나로(실행이 띄운 작업)
 
 - 까닭: 최근 작업에 `YOLO 합성 · 생성` 과 `2D 생성(Z-Image)` 이 따로 보여 취소된 실행이 도는 것처럼 보임 -> 한 줄로 합침
-- 실행 목록 요약(`flows.py` `summary`)의 `job_ids`: 그 실행이 단계마다 띄운 작업 id(`meta.steps` 의 `job`, 작업을 띄울 때 바로 적힘). 상세의 `jobs`(단계 -> id)는 그대로
+- 실행 목록 요약(`flow_service.py` `summary`)의 `job_ids`: 그 실행이 단계마다 띄운 작업 id(`meta.steps` 의 `job`, 작업을 띄울 때 바로 적힘). 상세의 `jobs`(단계 -> id)는 그대로
 - 최근 작업: 실행이 띄운 작업은 줄을 만들지 않고, 도는 실행 줄이 지금 도는 그 작업의 글(`48/198 · 이름 · 시도 4`)과 막대를 씀
   - 막대: 작업 글 앞의 `i/전체` 가 있으면 그 비율(198장 중 48장), 없으면 작업 진행 값(작업 하나가 24장 묶음이라 작업 값은 묶음 안 비율)
 - 알림의 `작업 실패` 도 실행이 띄운 작업은 뺌(그 실행의 실패 · 이어 하기 줄이 대신함)
@@ -122,15 +122,15 @@
 
 ## 10. 메뉴 접기 첫 그림
 
-- 접기 상태(기본 접힘)를 모듈이 붙이면 첫 그림은 펼친 메뉴(232px)였다가 68px 로 줄고 본문도 밀린다. 그래서 `<head>` 의 일반 스크립트 `static/boot.js` 가 그리기 전에 저장값(`agent_dash_nav_mini`, `"0"` 일 때만 펼침)을 `<html class="mini">` 로 붙이고, CSS 는 `.mini .app …`, 접기 단추(`shell.js` `FOLD_KEY`)도 `<html>` 을 본다
+- 접기 상태(기본 접힘)를 모듈이 붙이면 첫 그림은 펼친 메뉴(232px)였다가 68px 로 줄고 본문도 밀린다. 그래서 `<head>` 의 일반 스크립트 `frontend/static/boot.js` 가 그리기 전에 저장값(`agent_dash_nav_mini`, `"0"` 일 때만 펼침)을 `<html class="mini">` 로 붙이고, CSS 는 `.mini .app …`, 접기 단추(`shell.js` `FOLD_KEY`)도 `<html>` 을 본다
 - 접기는 넓은 화면만. 메뉴에서 화면을 고르면 접힘
 - 가짜 값 브라우저 실측(1280 × 800, 새로 고침): 접힘 · 펼침 모두 첫 그림부터 본문 x 가 86 · 250 그대로(메뉴 폭 때문에 밀린 것 없음)
 
 ## 11. 시험
 
-- `dashboard/tests/model.test.mjs`: `homeModel`(3칸 수 · 할 일 묶음 · 대괄호 제목 · 줄의 아이콘 · 기능 · 흐름 이름 · 최근 작업 차례 · 끝난 줄 까닭 글 없음 · 세션 마크) · `drawerModel`
-- `dashboard/tests/test_ui_shell.py`: `test_home_overview_layout`(3열 · 반반 · 세션 네 칸 · 칸 안 스크롤 · 기능 색 · 줄 아이콘과 흐름 이름 · 로고 그림 조각 · 상태 말 · 한 글자 표 없음 · 할 일 줄이 고리 · 칸 제목 꼴 · 메뉴 이름) · `test_one_palette`(색 두 벌 · 날 색 금지) · `test_theme_switch` · `test_limit_chip_two_rows` · `test_bell_dot_and_notif_tabs` · `test_nav_fold_before_paint`
-- `dashboard/tests/test_flows.py`: 실행 목록 요약의 `job_ids`
+- `frontend/tests/model.test.mjs`: `homeModel`(3칸 수 · 할 일 묶음 · 대괄호 제목 · 줄의 아이콘 · 기능 · 흐름 이름 · 최근 작업 차례 · 끝난 줄 까닭 글 없음 · 세션 마크) · `drawerModel`
+- `backend/tests/test_ui_shell.py`: `test_home_overview_layout`(3열 · 반반 · 세션 네 칸 · 칸 안 스크롤 · 기능 색 · 줄 아이콘과 흐름 이름 · 로고 그림 조각 · 상태 말 · 한 글자 표 없음 · 할 일 줄이 고리 · 칸 제목 꼴 · 메뉴 이름) · `test_one_palette`(색 두 벌 · 날 색 금지) · `test_theme_switch` · `test_limit_chip_two_rows` · `test_bell_dot_and_notif_tabs` · `test_nav_fold_before_paint`
+- `backend/tests/test_flows.py`: 실행 목록 요약의 `job_ids`
 
 ## 한계 · 미실측
 

@@ -1,6 +1,6 @@
 # 다른 저작물 고지
 
-`dashboard/static/index.html` 의 그림 조각(`<symbol id="i-…">`) 가운데 일부는 Feather · Lucide 아이콘의 경로를 그대로, 또는 숫자를 줄이거나 조금 고쳐 쓴다. 그 밖의 코드는 `LICENSE`(MIT)를 따른다.
+`frontend/static/index.html` 의 그림 조각(`<symbol id="i-…">`) 가운데 일부는 Feather · Lucide 아이콘의 경로를 그대로, 또는 숫자를 줄이거나 조금 고쳐 쓴다. 그 밖의 코드는 `LICENSE`(MIT)를 따른다.
 
 | 그림 조각 | 온 곳 | 다른 점 |
 |---|---|---|

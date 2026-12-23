@@ -1,8 +1,8 @@
 # 화면 규격(값 · 부품)
 
-새 화면 · 칸을 만들거나 고칠 때 이 문서의 값과 부품만 쓴다. 새 꼴이 필요하면 여기에 먼저 한 줄 더하고 쓴다. 시험 `dashboard/tests/test_ui_shell.py`(`test_one_palette` · `test_size_tokens` · `test_one_dialog` · `test_one_fold`)가 어긋난 것을 막는다.
+새 화면 · 칸을 만들거나 고칠 때 이 문서의 값과 부품만 쓴다. 새 꼴이 필요하면 여기에 먼저 한 줄 더하고 쓴다. 시험 `backend/tests/test_ui_shell.py`(`test_one_palette` · `test_size_tokens` · `test_one_dialog` · `test_one_fold`)가 어긋난 것을 막는다.
 
-## 1. 값(`static/main.css` `:root`)
+## 1. 값(`frontend/static/main.css` `:root`)
 
 색은 두 벌이다: `:root` = 밝은 화면(기본), `:root[data-theme="dark"]` = 어두운 화면. 머리줄 알림 왼쪽 단추(`#theme`)로 바꾸고 이 브라우저에 기억한다(`localStorage` `agent_dash_theme`, 첫 그림 전에 `boot.js` 가 `<html data-theme="dark">` 를 붙임). 두 벌은 같은 이름을 다 정하고, 화면 규칙은 이름만 쓴다.
 

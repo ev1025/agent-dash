@@ -4,8 +4,8 @@
 
 - 흐름: `workflows/public_docs/graph.py`(`design` · `check` 마디), 지침 `doc_common_rules.md`(요약 · 목차 · 초안) · `doc_ppt_rules.md`(디자인) · `doc_word_rules.md`(Word 초안 꼴) · `doc_qa.md`(검수), 흐름 규칙 `hooks.json`
 - 도구: `tools/docs/deck.py`(발표 자료 만들기 · 측정표, 작업 `docs_deck` · `docs_text`) · `deck_kit.py`(디자인 세션이 쓰는 부품) · `deck_text.py`(장 글 찾기 · 바꾸기) · `convert.py`(문서 변환, 작업 `docs_convert`) · `doc_look.py`(Word 꼴)
-- 상황판 쪽: `dashboard/public_docs.py`(글 검사 `check_drafts` · `check_deck`, 장 글 고치기 API, 산출물 `outputs` · `shown`) · `dashboard/jobs.py`(등록 `DOCS` · `DECK` · `DECK_TEXT` · `COVER`) · 화면 `static/docs.js` · `docs.css`
-- 시험: `dashboard/tests/test_public_docs.py` · `test_deck_kit.py` · `docs.test.mjs` · `md.test.mjs` · `inplace.test.mjs`
+- 상황판 쪽: `backend/app/services/public_docs_service.py`(글 검사 `check_drafts` · `check_deck`, 장 글 고치기 API, 산출물 `outputs` · `shown`) · `backend/app/services/job_service.py`(등록 `DOCS` · `DECK` · `DECK_TEXT` · `COVER`) · 화면 `frontend/static/docs.js` · `docs.css`
+- 시험: `backend/tests/test_public_docs.py` · `test_deck_kit.py` · `frontend/tests/docs.test.mjs` · `md.test.mjs` · `inplace.test.mjs`
 
 ## 1. 두 길
 
@@ -51,7 +51,7 @@
 | `DESIGNS` | 2 | 초안 시도마다 디자인 시도 |
 | `FIXES` | 2 | 디자인 시도마다 실행 오류 고치기(보기와 따로 셈) |
 | `LOOKS` | 3 | 디자인 시도마다 보기(1바퀴 = 보기 Claude 1회 + 만들기 1회) |
-| `claude_max`(`flows.py`) | 32 | 실행 하나의 Claude 호출 상한. 닿으면 실패(이어 하기 없음) |
+| `claude_max`(`flow_service.py`) | 32 | 실행 하나의 Claude 호출 상한. 닿으면 실패(이어 하기 없음) |
 
 ### 2.3 고리
 
@@ -90,7 +90,7 @@
 
 ### 3.1 입력 · 결과
 
-- 등록(`jobs.py` `DECK`): CPU · 스레드 1 · 네트워크 끔(`net: false`) · 묶음 상한 `MemoryMax=4G` · `TasksMax=256`(`limits`) · 작업마다 빈 `/var/tmp`(`tmpfs`). 칸 `project` · `build`(끄면 서식 정보만) · `pages`(적은 장 수, 0 = 무관, 200까지) + 표지 칸 `logo` · `team` · `author`(`COVER`, 7절)
+- 등록(`job_service.py` `DECK`): CPU · 스레드 1 · 네트워크 끔(`net: false`) · 묶음 상한 `MemoryMax=4G` · `TasksMax=256`(`limits`) · 작업마다 빈 `/var/tmp`(`tmpfs`). 칸 `project` · `build`(끄면 서식 정보만) · `pages`(적은 장 수, 0 = 무관, 200까지) + 표지 칸 `logo` · `team` · `author`(`COVER`, 7절)
 - 차례: `build.py` · `deck_kit.py` · `brand.json`(+ 로고 사본) · 서식 사본을 작업 임시 폴더 `in/`에 복사 -> 엄격 칸에서 `python build.py /out/deck.pptx [/in/template.pptx]` -> 후처리(3.2) -> `<프로젝트>.pptx` 저장 -> 측정표 · `text.md` -> LibreOffice로 PDF -> 장 그림 1280px · HTML · 연락판
 - 결과 줄: `{"result": {"ok", "error"(끝 2000자), "pages", "files", "block", "warn", "missed"}}`. `build.py` 실패 · 시간 넘김 · 저장 안 함 · 링크로 저장도 ok 거짓 결과(작업은 성공, 종료 코드 0)
 - 서식이 있으면 `template.json`(배치 `layouts` · 자리표시 `box` EMU · 테마 색 · 장 크기)을 늘 쓰고, 깨진 서식은 경고 `서식을 읽지 못함` 뒤 서식 없이
@@ -102,7 +102,7 @@
 | 막는 것 | 방법 | 실측 |
 |---|---|---|
 | 네트워크 · IPC · PID | `bwrap --unshare-all` | 접속 실패 |
-| 키 · 토큰 · 세션 · 원본 · 다른 프로젝트 | `/` 대신 `/usr`(+ `/bin` · `/lib` · `/lib64` · `/sbin` 링크) · `/etc/fonts` · 가상환경 · 실제 파이썬 폴더만 읽기 전용 | `dashboard/var` · `~/.claude` 안 보임 |
+| 키 · 토큰 · 세션 · 원본 · 다른 프로젝트 | `/` 대신 `/usr`(+ `/bin` · `/lib` · `/lib64` · `/sbin` 링크) · `/etc/fonts` · 가상환경 · 실제 파이썬 폴더만 읽기 전용 | `backend/var` · `~/.claude` 안 보임 |
 | 입력 | `in/`(사본) 읽기 전용 | 쓰기 EROFS |
 | 쓰기 | `out/`만(+ `/tmp`는 빈 tmpfs) | |
 | 환경변수 | `--clearenv` 뒤 `PATH` · `HOME=/tmp` · `LANG` · `PYTHONPATH`(가상환경 site-packages) | |
@@ -206,7 +206,7 @@
 
 ## 5. 부품 `deck_kit.py`
 
-디자인 세션이 `deck/deck_kit.py`로 읽고 `build.py`가 `import deck_kit`으로 쓴다(엄격 칸 안, 표준 라이브러리 · python-pptx만). 모양 부품은 모두 글상자 · 도형 · 표(그림 없음)이고 한글 글꼴을 라틴 · 동아시아 칸에 함께 넣는다. 장 틀 · 표지 · 위치 칸 · 구조 부품은 kit에서만 그린다(`build.py`에 같은 일을 하는 함수를 만들면 warn `부품 다시 만듦`). `convert.py`도 글 폭 셈을 같이 쓴다. 부품 모양은 `tests/test_deck_kit.py`가 부품마다 단언하고, 그 부품만으로 만든 장의 측정 막음이 0인지 본다
+디자인 세션이 `deck/deck_kit.py`로 읽고 `build.py`가 `import deck_kit`으로 쓴다(엄격 칸 안, 표준 라이브러리 · python-pptx만). 모양 부품은 모두 글상자 · 도형 · 표(그림 없음)이고 한글 글꼴을 라틴 · 동아시아 칸에 함께 넣는다. 장 틀 · 표지 · 위치 칸 · 구조 부품은 kit에서만 그린다(`build.py`에 같은 일을 하는 함수를 만들면 warn `부품 다시 만듦`). `convert.py`도 글 폭 셈을 같이 쓴다. 부품 모양은 `backend/tests/test_deck_kit.py`가 부품마다 단언하고, 그 부품만으로 만든 장의 측정 막음이 0인지 본다
 
 ### 5.1 글 폭 · 크기
 
@@ -303,7 +303,7 @@
 - 표지는 주제 · 부제 · 팀 · 작성자 · 로고뿐(block `표지 글 많음` · `표지 빠짐`). 마감 · 요약 숫자 · 단계 칩 · 범례 · 출처 · 머리 글은 2장부터
 - 작성창(PPT · DOCX 모두, 조각 105): `팀` · `작성자` 칸과 `로고` 켬/끔. 새로 만들면 두 칸은 비고 로고는 켬(`docs.js`, 고른 적 없는 값 null도 켬). 로고 줄은 서버에 로고 파일이 있을 때만 보임. 작성 중 저장 · 되살림에 함께
 - 입력 `logo`(참/거짓) · `team` · `author`(한 줄, 40자). 없는 옛 실행은 꺼짐 · 빈 글. 작업 등록표 `COVER`의 기본값은 로고 꺼짐
-- 로고 파일은 저장소에 올리지 않고 서버 `dashboard/var/logo/on-dark.png`(어두운 바탕용 흰 로고) · `on-light.png`(밝은 바탕용)에 둔다(config `docs_logo`). 둘 다 링크 아닌 파일일 때만 켜짐
+- 로고 파일은 저장소에 올리지 않고 서버 `backend/var/logo/on-dark.png`(어두운 바탕용 흰 로고) · `on-light.png`(밝은 바탕용)에 둔다(config `docs_logo`). 둘 다 링크 아닌 파일일 때만 켜짐
 - 만들기: `docs_deck`이 `brand.json`(logo · team · author)과 로고 사본(`logo-dark.png` · `logo-light.png`)을 `build.py` 옆에 놓고 kit `cover()`가 스스로 넣는다(디자인 세션은 이름 · 로고 경로를 모름). 측정은 로고 그림의 해시로 표지 로고를 알아본다
 - 서식 덱: 프롬프트가 팀 · 작성자 · 로고 켬/끔을 알려 주고, 디자인이 서식 표지 배치의 제목 · 부제 자리를 쓰고 팀 · 작성자를 적고 로고가 켬이면 `logo(slide, 오른쪽 끝, 세로 가운데, light=)`를 부른다
 - 문서(DOCX, 조각 105): 제목 · 부제 바로 아래 한 줄에 `팀(굵게) · 작성자`(왼쪽)와 로고(오른쪽 끝, 밝은 바탕용, 높이 8mm · 폭 45mm까지). 초안이 자기 `#` 제목으로 시작하면 그 아래, 서식 문서는 본문 자리 맨 앞. 셋 다 없으면 줄도 없음. 로고를 켰는데 파일이 없으면 경고 `로고 없음`(`convert.py` `make_docx` · `doc_look.py` `Look.names`)
@@ -358,7 +358,7 @@
 
 ### 11.1 변환 `docs_convert`(`tools/docs/convert.py`)
 
-- 등록(`jobs.py` `DOCS`): CPU · 스레드 1 · 네트워크 끔(`net: false`) · 작업마다 빈 `/var/tmp`(3.1과 같은 까닭). 칸 `project` · `slides`. 흐름은 검사 단계에서 `slides: false`로만 부른다(막혀도 돌림)
+- 등록(`job_service.py` `DOCS`): CPU · 스레드 1 · 네트워크 끔(`net: false`) · 작업마다 빈 `/var/tmp`(3.1과 같은 까닭). 칸 `project` · `slides`. 흐름은 검사 단계에서 `slides: false`로만 부른다(막혀도 돌림)
 - 읽기 `toc.md` · `draft/NN_<절>.md`(이름 순, 빈 파일은 건너뜀) · 서식 `<보관>/<프로젝트>/template/*.docx`(고치지 않음), 쓰기 `out/<프로젝트>.docx`(+ PDF · 장 그림 · HTML). 결과 `{"pages", "files", "warnings", "inputs"}`. soffice가 없으면 PDF · 쪽 수 없이 문서만 내고 경고
 - 마크다운 일부만: `#` ~ `###` 제목, `- ` 글머리 · `1. ` 번호(2단까지), `|` 표, `**굵게**`, 빈 줄로 나눈 문단, `>` 상자 · `` `코드` `` 알약 줄 · 칸 안 `<br>`. 그 밖은 글자 그대로
 - 번호 목록(`1.` · `1)`): 줄마다 한 문단. 번호는 적힌 글자 그대로(Word 저절로 번호 끔) + 탭, 둘째 줄은 글에 맞춰 내어쓰기. 표나 글머리가 끼거나 절이 바뀌어도 번호가 바뀌지 않음. `11. 19.(목)`처럼 날짜로 시작하는 줄은 번호로 보지 않는다

@@ -1,7 +1,7 @@
 # Chat · 엔진
 
 - 상황판의 대화 세션: 세션마다 Claude Code(`claude -p`) 또는 Google Antigravity CLI(`agy`)를 골라 GPU 서버에서 턴을 돌리고, 브라우저(PC · 폰)는 진행 흐름(SSE)으로 받아 그린다
-- 코드: 서버 `dashboard/turns.py`(세션 · 턴 · 화면 모양 `view()`) · `dashboard/app.py`(세션 API · 진행 흐름), 화면 `dashboard/static/main.js` · `md.js` · `model.js`, Antigravity 훅은 `dashboard/policy.py` · `dashboard/hook_gate.py`
+- 코드: 서버 `backend/app/services/turn_service.py`(세션 · 턴 · 화면 모양 `view()`) · `backend/app/api/session_router.py`(세션 API · 진행 흐름), 화면 `frontend/static/main.js` · `md.js` · `model.js`, Antigravity 훅은 `backend/app/services/policy_service.py` · `backend/hook_gate.py`
 - 규칙 · 차단 기록은 `docs/rules.md`(조각 3), API 키 과금은 `docs/api_keys.md`, 흐름이 띄우는 세션은 `docs/flows.md`(조각 9)
 
 ## 1. 범위 · 정한 것
@@ -29,7 +29,7 @@
 | 하지 않는 것 | 잃는 것 | 다시 볼 때 |
 |---|---|---|
 | 세션 복제 · 작업 폴더 바꾸기 | 다른 폴더는 새 세션 | 필요해질 때 |
-| 줄 위치 색인 | 연 세션의 기록은 재시작까지 메모리에 남음(`turns.py` `ponytail:` 주석) | 서버 메모리 1GB 또는 기록 하나 50MB를 넘을 때 |
+| 줄 위치 색인 | 연 세션의 기록은 재시작까지 메모리에 남음(`turn_service.py` `ponytail:` 주석) | 서버 메모리 1GB 또는 기록 하나 50MB를 넘을 때 |
 | 따라잡기 줄이기(끝난 메시지의 글자 조각 빼기) | 새로 고침 때 끝난 답의 글자 조각도 다시 받음(최근 20턴 창 안) | 20턴이 1MB를 넘을 때(서버 약 15줄 + 시험) |
 | 같은 전송 두 번 막기 | 짧은 턴이 이미 끝난 뒤 응답을 못 받고 다시 보내면 턴이 둘 | 겹침이 실제로 생길 때 |
 | 디스크 여유 검사 | 없음: 기록 실패 처리(claude를 끄고 실패로 남김)가 같은 경우를 받음 | - |
@@ -137,9 +137,9 @@
 
 ### 4.2 메시지를 받는 순서
 
-1. `app.py`: 세션(404) -> 흐름 세션(409 "흐름이 쓰는 세션입니다(보기만)") -> 막는 슬래시 명령(400, 첫 낱말의 `/` 뒤를 소문자로 보고 정확히 같거나 `mcp__`로 시작할 때, 에이전트별 목록) -> Antigravity 꺼짐(400) -> 로그인(503, 에이전트별 `login_state` · `agy_login_state`)
+1. `session_router.py` `message`: 세션(404) -> 흐름 세션(409 "흐름이 쓰는 세션입니다(보기만)") -> 막는 슬래시 명령(400, 첫 낱말의 `/` 뒤를 소문자로 보고 정확히 같거나 `mcp__`로 시작할 때, 에이전트별 목록) -> Antigravity 꺼짐(400) -> 로그인(503, 에이전트별 `login_state` · `agy_login_state`)
 2. `Runner.start`: 기록 읽기(`load`, 잠금 밖) -> 이어받기가 켜졌으면 머리말 만들기(잠금 밖) -> [전체 잠금] 진행 중(409) -> 머리말을 만드는 사이 이어받기 설정이 바뀜(409) -> 보관(409) -> 저장값 재검사(400, 4.3절) -> 흐름 규칙 파일 고장(503, 조각 7) -> 이어받기 대기 중 슬래시 명령(400) -> 설정 파일 검사(503) -> API 키 세션이면 키 파일 · 장부 · 오늘 쓴 돈(503 · 429, `docs/api_keys.md`) -> [세션 잠금] 실행 중 표시 · `updated` · 빈 이름 채우기 · 턴 상태 초기화 -> [잠금 끝] -> 사용자 글 기록 -> 실행 스레드
-- 반환은 `None` 또는 `(코드, 문구)`이고 `app.py`가 HTTP 오류로 바꾼다(`turns.py`는 FastAPI를 모르는 채로)
+- 반환은 `None` 또는 `(코드, 문구)`이고 `session_router.py`가 HTTP 오류로 바꾼다(`turn_service.py`는 FastAPI를 모르는 채로)
 - 실행 중 표시 뒤의 실패(사용자 글 기록 · 스레드 시작)는 세션을 대기로 되돌린다
 - 실행 스레드(`_run`)가 예외로 죽어도 "상황판 오류" 줄 + 실패를 적고 세션을 대기로 되돌린다
 
@@ -245,7 +245,7 @@
 
 ## 6. 이벤트 해석(`view()`)
 
-- 원본 모양을 아는 곳은 `turns.py`의 두 자리뿐이다: 턴 제어(`_read_events` · `check_init` · `_read_agy_events` · `check_agy_init`)와 화면 변환(`view(ev, full=False)` -> `record_view` -> `claude_view` · `agy_view`). 실측으로 모양이 다르면 이 자리와 `tests/fake_claude.py` · `tests/fake_agy.py`만 고친다
+- 원본 모양을 아는 곳은 `turn_service.py`의 두 자리뿐이다: 턴 제어(`_read_events` · `check_init` · `_read_agy_events` · `check_agy_init`)와 화면 변환(`view(ev, full=False)` -> `record_view` -> `claude_view` · `agy_view`). 실측으로 모양이 다르면 이 자리와 `backend/tests/fake_claude.py` · `backend/tests/fake_agy.py`만 고친다
 - `view()`는 상태가 없는 순수 함수라 pytest로 줄마다 시험한다. 이어받기 글(`handoff_text`)도 이 결과를 쓴다
 - 화면(`main.js`)은 원본 모양을 모르고 아래 `k`만 그린다
 - 자르기(`full`이 아닐 때): 긴 글은 앞 3/4 · 끝 1/4(`cut`, 도구 입력 JSON 2000자 · 끝 글 4000자 · 요약 200자), 도구 결과는 4000자 넘으면 앞 3000자 + 끝 1000자(원래 글자 수 `size`), 도구 입력을 잘랐으면 `input_size`. 파이썬 문자열에서 잘라 이모지가 반으로 갈리지 않는다
@@ -299,7 +299,7 @@
   - `AGENT_DASH_HOOK_ADDR` · `AGENT_DASH_TURN_TOKEN`이 없으면 `{}`를 내고 끝(작업 폴더에서 손으로 띄운 `agy`를 막지 않음)
   - `SessionStart`: `AGENT_DASH_RULES_FILE` 내용을 `{"injectSteps": [{"systemMessage": {"systemMessage": …}}]}`로(파일이 없거나 비면 `{}`)
   - `PreToolUse`: 소켓으로 `{"turn", "engine": "agy", "hook"}`를 묻고(3초 마감) 허용이면 `{}`, 막힘 · 오류 · 시간 초과 · 잘못된 입력은 `{"decision": "deny", "reason": …}`. 표준 출력에 썼으면 종료 0(Antigravity가 종료 코드가 아니라 답으로 막는 규약), 쓰지 못했으면 표준 오류에 이유 + 종료 2
-- 상황판 쪽(`policy.py`): `normalize_hook(hook, "agy")`가 `toolCall`을 공통 모양(`tool_name` · `tool_input` · `cwd` · `tool_use_id`)으로 바꾼다(`run_command` -> `Bash` `command`, `write_file` · `write_to_file` -> `Write`, `edit_file` · `replace_file_content` · `multi_replace_file_content` -> `Edit`, `read_file` · `view_file` -> `Read` `file_path`). 기록의 `agent`가 비면 `agy`. 모르는 도구 · 대상 칸이 불분명한 도구를 막는 것과 규칙 `nested_claude`(`claude -` · `agy -`)는 `docs/rules.md`(조각 3 · 48)
+- 상황판 쪽(`policy_service.py`): `normalize_hook(hook, "agy")`가 `toolCall`을 공통 모양(`tool_name` · `tool_input` · `cwd` · `tool_use_id`)으로 바꾼다(`run_command` -> `Bash` `command`, `write_file` · `write_to_file` -> `Write`, `edit_file` · `replace_file_content` · `multi_replace_file_content` -> `Edit`, `read_file` · `view_file` -> `Read` `file_path`). 기록의 `agent`가 비면 `agy`. 모르는 도구 · 대상 칸이 불분명한 도구를 막는 것과 규칙 `nested_claude`(`claude -` · `agy -`)는 `docs/rules.md`(조각 3 · 48)
 
 ## 8. 화면
 
@@ -390,7 +390,7 @@
 | 잠금끼리 서로 기다림 · 잠금을 쥔 채 오래 기다림 | 순서는 전체 -> 세션 하나뿐, 로그인 확인 · 기록 읽기 · 머리말 만들기는 전체 잠금 밖 |
 | 이어받기 글의 짝 없는 서로게이트로 세션이 묶임 | stdin `replace`, 이어받기는 끌 수 있고 원래 대화 ID를 지우지 않음 |
 | 이어받기 글 속 지시문(Claude가 옮겨 적은 웹 글 등) | 사용자 글 · 최종 답 글만, 도구 결과는 뺌, "끝난 대화 · 다시 실행하지 않음" 표지(턴마다 바뀌는 값)로 감쌈. 같은 대화의 내용이라 새 신뢰 경계는 아니다 |
-| 마크다운 · 도구 출력 · 세션 이름 · 슬래시 이름으로 HTML 주입 | `innerHTML` 없는 렌더러, 데이터로 속성을 만들지 않음, 링크 · 그림 없음, 슬래시 이름은 모양 검사. 정적 검사(`tests/test_web.py`의 `test_static_files_are_safe`: 금지 낱말 `BANNED_JS`, `location`은 `.href` 대입 · `.hash` 읽기만, `.href` · `.src`는 같은 사이트 고정 주소만, HTML의 인라인 스크립트 · 스타일 · `on…=` · `http-equiv` · 외부 주소, `static/`의 파일 목록 고정). CSP(`default-src 'self'` · Trusted Types)가 마지막 방어 |
+| 마크다운 · 도구 출력 · 세션 이름 · 슬래시 이름으로 HTML 주입 | `innerHTML` 없는 렌더러, 데이터로 속성을 만들지 않음, 링크 · 그림 없음, 슬래시 이름은 모양 검사. 정적 검사(`backend/tests/test_web.py`의 `test_static_files_are_safe`: 금지 낱말 `BANNED_JS`, `location`은 `.href` 대입 · `.hash` 읽기만, `.href` · `.src`는 같은 사이트 고정 주소만, HTML의 인라인 스크립트 · 스타일 · `on…=` · `http-equiv` · 외부 주소, `frontend/static/`의 파일 목록 고정). CSP(`default-src 'self'` · Trusted Types)가 마지막 방어 |
 | 슬래시 명령으로 설정 · 과금이 바뀌거나, 서버에 저장된 로그인이 바뀌거나 지워짐 | 서버가 막는 이름으로 시작하는 메시지를 400으로 거절하고 띄우지 않음, 목록에서도 뺌(U+FEFF로 비켜 가기도 막음) |
 | 새는 연결이 한 주소 6개 한도를 먹음 | 연결 하나 규칙, 숨은 탭은 닫음 |
 | 반쯤 죽은 연결 · 터널 | 이름 있는 `ping` + 45초 감시, fetch 15초 제한, 터널 `ServerAliveInterval` |
@@ -412,11 +412,11 @@
 
 ## 10. 시험
 
-- 가짜 claude(`tests/fake_claude.py`, ctl `mode`: `ok` · `api_key` · `wrong_mode` · `fable` · `fable_sub` · `error` · `hang` · `linger` · `resume_missing` · `surrogate` · `no_init` · `bad_sid` · `echo` · `tool` · `limit` · `logout_mid` · `slash` · `two_results` · `md` · `unknown` · `interrupt`, 그 밖 ctl `init` · `slash` · `terminal` · `raw` · `delay_s` · `calls` 등은 그 파일 머리말)와 가짜 agy(`tests/fake_agy.py`, `conftest.py`의 `env`가 `agy_cmd`로 연결)로만 돈다
-- `tests/test_turns.py`: 세션 · API(만들기 기본값 · 이상한 세션 ID 404 · 두 세션 분리 · 도는 중 설정 409 · 보관 · 옛 세션 칸 채우기 · 깨진 meta), 저장값 재검사, meta 동시 쓰기, 진행 흐름(번호 빈틈 없음 · 20턴 창 · `reset` · `ping` · `broken` 자리 · 원본 대신 `v`), `view()` 줄마다(선택 질문 · 계획 승인 포함), 이어받기(새 대화 · 끄면 원래 대화 · 시작 이벤트 전 실패 · 서로게이트 · 표지 흉내 · 잠금 밖에서 만들기 · 만드는 사이 바뀜 409 · 2만 자 · 요약 섞기), 슬래시, 로그인, 재시작, effort 인자, 첨부, 보관한 세션 지우기, Antigravity(만들기 · 설정 검사 · 꺼짐 · 실행 중 상단 고정 · 로그인 · 턴 왕복/재개/오류/중지 · 에이전트 바꾸기와 교차 이어받기 · 변조 meta · `agy_view`)
-- `tests/test_gate.py`: `hook_gate.py --agy`(환경변수 없음 · `SessionStart` · 허용 · 막힘 · fail-closed) · `normalize_hook` · `nested_claude`(`agy -`) · `agy_settings_file` · `ensure_agy_hooks` 병합 · Antigravity 턴 막힘 · 거부 무시 · 훅 빠짐 감지
-- `tests/test_web.py`: 요청 검사 표(`/api/*` 전부 쿠키 없이 401, GET · HEAD 밖은 Origin 없이 403) · 머리말(`no-store` · `no-cache` · CSP) · 정적 검사, `tests/test_ui_chat.py`: 대화 화면
-- 마크다운: `node --test tests/md.test.mjs`(고정 태그만 · 속성 없음 · 위험한 글이 글자로 남음 · 닫히지 않은 울타리 · 백틱 · 별표 수만 개가 1초 안에). pytest도 node 22 이상이 있으면 같이 돌린다
+- 가짜 claude(`backend/tests/fake_claude.py`, ctl `mode`: `ok` · `api_key` · `wrong_mode` · `fable` · `fable_sub` · `error` · `hang` · `linger` · `resume_missing` · `surrogate` · `no_init` · `bad_sid` · `echo` · `tool` · `limit` · `logout_mid` · `slash` · `two_results` · `md` · `unknown` · `interrupt`, 그 밖 ctl `init` · `slash` · `terminal` · `raw` · `delay_s` · `calls` 등은 그 파일 머리말)와 가짜 agy(`backend/tests/fake_agy.py`, `conftest.py`의 `env`가 `agy_cmd`로 연결)로만 돈다
+- `backend/tests/test_turns.py`: 세션 · API(만들기 기본값 · 이상한 세션 ID 404 · 두 세션 분리 · 도는 중 설정 409 · 보관 · 옛 세션 칸 채우기 · 깨진 meta), 저장값 재검사, meta 동시 쓰기, 진행 흐름(번호 빈틈 없음 · 20턴 창 · `reset` · `ping` · `broken` 자리 · 원본 대신 `v`), `view()` 줄마다(선택 질문 · 계획 승인 포함), 이어받기(새 대화 · 끄면 원래 대화 · 시작 이벤트 전 실패 · 서로게이트 · 표지 흉내 · 잠금 밖에서 만들기 · 만드는 사이 바뀜 409 · 2만 자 · 요약 섞기), 슬래시, 로그인, 재시작, effort 인자, 첨부, 보관한 세션 지우기, Antigravity(만들기 · 설정 검사 · 꺼짐 · 실행 중 상단 고정 · 로그인 · 턴 왕복/재개/오류/중지 · 에이전트 바꾸기와 교차 이어받기 · 변조 meta · `agy_view`)
+- `backend/tests/test_gate.py`: `hook_gate.py --agy`(환경변수 없음 · `SessionStart` · 허용 · 막힘 · fail-closed) · `normalize_hook` · `nested_claude`(`agy -`) · `agy_settings_file` · `ensure_agy_hooks` 병합 · Antigravity 턴 막힘 · 거부 무시 · 훅 빠짐 감지
+- `backend/tests/test_web.py`: 요청 검사 표(`/api/*` 전부 쿠키 없이 401, GET · HEAD 밖은 Origin 없이 403) · 머리말(`no-store` · `no-cache` · CSP) · 정적 검사, `backend/tests/test_ui_chat.py`: 대화 화면
+- 마크다운: `frontend`에서 `node --test tests/md.test.mjs`(고정 태그만 · 속성 없음 · 위험한 글이 글자로 남음 · 닫히지 않은 울타리 · 백틱 · 별표 수만 개가 1초 안에). pytest도 node 22 이상이 있으면 같이 돌린다
 - 변형 시험: 새 안전장치를 하나씩 일부러 깨면 맞는 시험이 실패하는지 본다(대상: 받을 때 재검사 · `set()` 잠금 · stdin `replace` · 이어받기의 원래 ID 유지 · 막는 슬래시 · `reset` · `broken` 자리 · `view()` 감싸기 · 자르기 · `no-store` · 경로 표 · 정적 검사)
 
 ## 한계 · 미실측

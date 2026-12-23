@@ -2,8 +2,8 @@
 
 등록표에 있는 도구만 받아 바로 id를 돌려주고, 상황판과 따로 도는 프로세스(bwrap 격리)로 돌린다. 진행 기록 · 취소 · 재시작 정리 · GPU 0 확인 · 결과 파일 받기 · 화면 보기 · 파일 올리기 · 배경 저장소를 맡는다
 
-- 코드: `dashboard/jobs.py`(실행기 전부) · `dashboard/app.py`(HTTP로 바꾸기만, `Guard`의 올리기 상한 · PDF 보안 머리) · `dashboard/turns.py`(`Session` · `kill_proc` · `kill_if_same` · `proc_identity` · `child_env`) · `dashboard/static/jobs.js`(작업 칸 · 결과 파일 큰 보기) · `tools/sample/`(시험 도구)
-- 시험: `dashboard/tests/test_jobs.py` · `tests/jobs.test.mjs` · 가짜 도구 `tests/fake_tool.py` · 가짜 `nvidia-smi` `tests/fake_nvidia_smi.py` · `test_web.py`(경로 표 · 정적 검사)
+- 코드: `backend/app/services/job_service.py`(실행기 전부) · `backend/app/api/job_router.py`(HTTP로 바꾸기만) · `backend/app/core/security.py`(`Guard`의 올리기 상한 · PDF 보안 머리) · `backend/app/services/turn_service.py`(`Session` · `kill_proc` · `kill_if_same` · `proc_identity` · `child_env`) · `frontend/static/jobs.js`(작업 칸 · 결과 파일 큰 보기) · `tools/sample/`(시험 도구)
+- 시험: `backend/tests/test_jobs.py` · `frontend/tests/jobs.test.mjs` · 가짜 도구 `backend/tests/fake_tool.py` · 가짜 `nvidia-smi` `backend/tests/fake_nvidia_smi.py` · `test_web.py`(경로 표 · 정적 검사)
 - 쓰는 곳: 3D 엔진 `docs/pose3d.md`(조각 6 · 8), 2D 생성 `docs/gen2d.md`(조각 10), 흐름 `docs/flows.md`(조각 9), 공공문서 변환 · 발표 자료 `docs/docs_flow.md`(조각 11) · `docs/docs_deck.md`(조각 27)
 
 ## 1. 정한 것 · 하지 않는 것
@@ -32,13 +32,13 @@
 | 작업 진행을 진행 흐름(SSE)으로 | 열어 둔 작업은 1초 조회(최대 1초 늦음) | 1초가 모자랄 때 |
 | 도구별 CPU 묶기(`taskset` · cgroup) · IPC 나누기(`--unshare-ipc`) | 도구가 규약(스레드 수)을 지킨다고 믿음. 네트워크 끊기는 등록표 `net: false`인 도구만(3.3절) | 도구가 규약을 어길 때 |
 | 도구 출력 크기 상한 | 도구가 디스크를 채울 수 있다(우리 코드) | - |
-| 세션(Claude)이 작업 결과 읽기 | 고정 거부 규칙(`Read(…/dashboard/var/**)` · `Bash(*dashboard/var*)`)이 막는다 | 흐름이 결과를 넘길 때 |
+| 세션(Claude)이 작업 결과 읽기 | 고정 거부 규칙(`Read(…/backend/var/**)` · `Bash(*backend/var*)`)이 막는다 | 흐름이 결과를 넘길 때 |
 
 ## 2. 등록표
 
 ### 2.1 도구 칸
 
-- 등록표는 `jobs.py`의 `tools(cfg)`: 코드의 `TOOLS` 사전 + config로 켜는 항목(2.4절). 화면으로 늘리지 않고, 바꾸려면 저장소에서 고쳐 배포한다
+- 등록표는 `job_service.py`의 `tools(cfg)`: 코드의 `TOOLS` 사전 + config로 켜는 항목(2.4절). 화면으로 늘리지 않고, 바꾸려면 저장소에서 고쳐 배포한다
 - 요청의 `tool`이 사전의 키와 정확히 같을 때만 받는다. 이름은 `^[a-z][a-z0-9_]{0,31}$`
 - 스크립트 · 칸은 코드에 고정, config는 서버마다 다른 경로(실행기 · 기존 코드 폴더)와 켜기만
 
@@ -103,7 +103,7 @@
 
 ### 2.4 config 칸 · 모듈 상수
 
-config 칸(`jobs.DEFAULTS` · `jobs.check_config()`, `app.py`는 한 줄씩 부름. 어긋나면 상황판이 뜨지 않음)
+config 칸(`jobs.DEFAULTS` · `jobs.check_config()`, 부르는 곳은 `core/config.py`의 `load`. 어긋나면 상황판이 뜨지 않음)
 
 | 칸 | 기본 | 검사 | 뜻 |
 |---|---|---|---|
@@ -123,7 +123,7 @@ config 칸(`jobs.DEFAULTS` · `jobs.check_config()`, `app.py`는 한 줄씩 부�
 
 ### 3.1 시작 순서
 
-`Jobs.start`는 성공이면 id 문자열, 거절이면 `(HTTP 코드, 문구)`. `app.py`가 202 `{"id"}` 또는 HTTP 오류로 바꾼다
+`Jobs.start`는 성공이면 id 문자열, 거절이면 `(HTTP 코드, 문구)`. `job_router.py`가 202 `{"id"}` 또는 HTTP 오류로 바꾼다
 
 1. 도구가 등록표에 있는지(400 "등록되지 않은 도구입니다") -> 칸 검사(400) -> 고정 칸(`fixed`) 더하기
 2. 격리: `bwrap` 설정이 있는데 `shutil.which`로 못 찾으면 503 "bwrap을 찾지 못했습니다(격리 없이 작업을 돌리지 않습니다)"
@@ -177,7 +177,7 @@ bwrap 켜짐(`command()`, `<작업>`은 `var/jobs/<id>`의 절대 경로)
   - 앞머리(`env` · `systemd-run`)가 있으면 명령줄이 bwrap으로 바뀔 때까지 최대 2초 다시 읽는다(재시작 정리가 견줌). 바뀌는 순간 명령줄은 잠깐 빈 값이라(GPU 서버 실측 0.3 ~ 1.2ms) 빈 값에서 멈추지 않는다. 끝난 프로세스는 `poll`로 바로 빠진다
 - 띄우는 사이 취소가 왔으면 바로 끈다(취소와 같은 작업 잠금에서 `proc`를 넣고 취소 표시를 봄)
 - `Popen`이 실패하면(실행기 없음 · `stderr.log` 열기 실패 등): `error` 기록 "실행하지 못했습니다: …" -> `failed` -> 자리 반납
-- 환경변수: `child_env()`(`turns.py` 허용 목록 + 고정값, `ANTHROPIC_*` 없음, `HF_HUB_OFFLINE=1` 포함) + 작업 고정값
+- 환경변수: `child_env()`(`turn_service.py` 허용 목록 + 고정값, `ANTHROPIC_*` 없음, `HF_HUB_OFFLINE=1` 포함) + 작업 고정값
 
 | 칸 | 값 | 이유 |
 |---|---|---|
@@ -392,7 +392,7 @@ bwrap 켜짐(`command()`, `<작업>`은 `var/jobs/<id>`의 절대 경로)
 | `/api/jobs/<id>/video/<경로>` | `video_type`: 이름 끝 mp4 · webm이고 첫 바이트가 그 형식(MP4 `....ftyp` · WebM `1A 45 DF A3`) | `video/*`(Range는 `FileResponse`가 받음), 아니면 404 "없는 영상입니다" |
 | `/api/jobs/<id>/view/<경로>` | `view_type`: 이름 끝 `.pdf`이고 첫 바이트가 `%PDF-` -> PDF / 글 이름 끝(`txt` · `md` · `json` · `csv` · `yaml` · `yml` · `log`) -> 글자 | `application/pdf` · `text/plain; charset=utf-8`, 그 밖 404 "화면에서 볼 수 없는 파일입니다" |
 
-- 보안 머리: `application/pdf` 응답만 CSP의 `frame-ancestors 'self'`(우리 화면의 틀에만, 남의 사이트는 그대로 막힘, `app.py` `PDF_CSP`). 그 밖은 `'none'` 그대로
+- 보안 머리: `application/pdf` 응답만 CSP의 `frame-ancestors 'self'`(우리 화면의 틀에만, 남의 사이트는 그대로 막힘, `core/security.py` `PDF_CSP`). 그 밖은 `'none'` 그대로
 - `view_type`은 공공문서 원본 PDF 보기(`/api/docs/<프로젝트>/inputs/view/<이름>`, 조각 63 `docs/docs_flow.md`)도 쓴다
 - 글은 서버가 크기를 보지 않는다. 1MB 상한은 화면(10.2절)이 정한다
 
@@ -401,14 +401,14 @@ bwrap 켜짐(`command()`, `<작업>`은 `var/jobs/<id>`의 절대 경로)
 - 폴더 지도를 먼저 두고, DB는 설명 정보가 커질 때 다시 본다
 - 지금은 DB를 들이지 않음: 그림은 DB를 써도 폴더에 둔다. 설명 정보(자세 기록 · 목록)는 파일로 충분
 
-### 9.1 지도(`dashboard/var/`)
+### 9.1 지도(`backend/var/`)
 
 | 폴더 | 담는 것 |
 |---|---|
 | `design/backgrounds/` | 배경 그림. 낱장은 맨 위, 폴더는 한 단계(`<폴더>/<파일>`). 상황판이 뜰 때 700으로 만든다 |
-| `design/poses/` | 자세 기록 `used.jsonl` · 목록 순서 `lists.json` · 자세 그림 `used/<키>.png`(`synth.py`, `docs/pose3d.md`) |
+| `design/poses/` | 자세 기록 `used.jsonl` · 목록 순서 `lists.json` · 자세 그림 `used/<키>.png`(`synth_service.py`, `docs/pose3d.md`) |
 | `synth/body/` | 자세 편집기 작업 파일만: 초안 `draft.json` · 미리보기 `out/` · `tmp/` · 엔진 로그 |
-| `uploads/` | `POST /api/uploads`로 올린 파일(칸 종류 `upload` · `media`가 받음. 지금 화면(`static/*.js`)에는 이 경로로 올리는 곳이 없고 API로만). 배경은 넣지 않음 |
+| `uploads/` | `POST /api/uploads`로 올린 파일(칸 종류 `upload` · `media`가 받음. 지금 화면(`frontend/static/*.js`)에는 이 경로로 올리는 곳이 없고 API로만). 배경은 넣지 않음 |
 | `jobs/` · `runs/` · `checkpoints.sqlite` | 작업 · 흐름 실행 기록과 결과 |
 
 ### 9.2 배경 이름 · 칸 종류 `bg`
@@ -429,7 +429,7 @@ bwrap 켜짐(`command()`, `<작업>`은 `var/jobs/<id>`의 절대 경로)
 
 ## 10. 화면
 
-### 10.1 작업 칸(`#jobs`, `static/jobs.js`)
+### 10.1 작업 칸(`#jobs`, `frontend/static/jobs.js`)
 
 - 독립 ES 모듈. `main.js`와 주고받는 것이 없다. 실행 목록(`runs.js`) · 공공문서 칸(`docs.js`) · 판정 칸(`gen.js`)이 도우미(`el` · `option` · `request` · `fieldForm` · `fieldValues` · `fileLink` · `pickList` · `ask` · `showFiles`)를 가져다 쓴다
 - 칸 구성(조각 24 `docs/rules.md`): 거르기 줄(칩 셋 `전체` · `실행중` · `실패 · 중단`(실패 · 중단됨 · 취소됨), 수 붙음, 격리 경고 칩 "격리 꺼짐" · "bwrap 없음"은 그때만) / 누를 수 있는 목록(배지 · 이름 · 시각, 조각 14) / 상세(배지 · 이름 · [취소](도는 것만) · 메타 줄 · 진행 막대 · 메시지 · 결과 파일 · 출력)
@@ -552,7 +552,7 @@ PC에서 도는 범위와 리눅스에서만 도는 시험
 | bwrap | 명령 만들기 함수(가림 · 묶음 · 등록표 칸 포함) · 못 찾으면 503 | 탈출(`/dev/shm` · 다른 마운트 포함) · PID 공간 · 종료 코드 · 현재 폴더 · niceness · 상황판과 다른 묶음 |
 | `gpu_hold.py` 직접 실행 | 종료 코드 1(라이브러리 없음) | 돌리지 않음 |
 
-가짜 도구(`tests/fake_tool.py`, `job.json`의 칸으로 동작을 정함)
+가짜 도구(`backend/tests/fake_tool.py`, `job.json`의 칸으로 동작을 정함)
 
 | 칸 | 하는 것 |
 |---|---|
@@ -571,8 +571,8 @@ PC에서 도는 범위와 리눅스에서만 도는 시험
 | `gpu` | 가짜 `nvidia-smi` 상태 파일에 자기 PID(또는 손자 PID)와 UUID를 적어 GPU에 붙은 것처럼(bwrap 끔에서만 PID가 바깥과 같음) |
 | `stderr` | stderr에 n자(끝 4000자만 남는지) |
 
-- 가짜 `nvidia-smi`(`tests/fake_nvidia_smi.py --state <파일>`): 상태 파일의 `gpus`(`[번호, UUID, 사용, 전체]`, 기본은 0번 = 설정의 UUID · 사용 5) · `apps`(`[UUID, PID, 사용]`)로 두 조회에 답한다. 없는 PID를 적으면 다른 컨테이너의 프로세스 흉내. `mode`: `ok` · `fail`(종료 코드 9) · `garbage`(모양 다른 줄) · `hang`(시간 제한 상수보다 오래 잠) · `na`(사용 메모리 `[N/A]`) · `noproc_text`("No running processes found" 한 줄). 부를 때마다 호출 수를 적는다
-- 화면 시험 `tests/jobs.test.mjs`(가짜 DOM · 가짜 fetch, pytest의 node 시험이 같이 돌림): 겹친 조회, 결과 파일 줄 모양(볼 수 있으면 단추, 아니면 받기 고리), 큰 보기의 갈래 · 주소 · 넘기기 · 키 · 닫기, PDF 보기 없음 안내
+- 가짜 `nvidia-smi`(`backend/tests/fake_nvidia_smi.py --state <파일>`): 상태 파일의 `gpus`(`[번호, UUID, 사용, 전체]`, 기본은 0번 = 설정의 UUID · 사용 5) · `apps`(`[UUID, PID, 사용]`)로 두 조회에 답한다. 없는 PID를 적으면 다른 컨테이너의 프로세스 흉내. `mode`: `ok` · `fail`(종료 코드 9) · `garbage`(모양 다른 줄) · `hang`(시간 제한 상수보다 오래 잠) · `na`(사용 메모리 `[N/A]`) · `noproc_text`("No running processes found" 한 줄). 부를 때마다 호출 수를 적는다
+- 화면 시험 `frontend/tests/jobs.test.mjs`(가짜 DOM · 가짜 fetch, pytest의 node 시험이 같이 돌림): 겹친 조회, 결과 파일 줄 모양(볼 수 있으면 단추, 아니면 받기 고리), 큰 보기의 갈래 · 주소 · 넘기기 · 키 · 닫기, PDF 보기 없음 안내
 - 변형 시험: 새 안전장치를 하나씩 일부러 깨면 맞는 시험이 실패하는지 본다(등록표 · 칸 검사 · 400 문구 · bwrap 쓰기 묶기 · bwrap 없음 거절 · 빈 `CUDA_VISIBLE_DEVICES` · 상태로 세기 · 시작 실패 되돌리기 · 실행 스레드의 `Popen` · 끝 처리 `finally` · 줄 길이 상한 · GPU 시작 전 · 감시 · 두 번 보기 · 바로 SIGKILL · 묶음 신호 · 신원 대조 재시작 · `.part` 지우기 · 응답 ASCII · 올리기 이름 규칙 · 같은 이름 409 · 받기 조각 검사 · 실제 경로 · 일반 파일 · 끝난 작업만 · 내려받기 머리말 · 기록 상한 · 경로 표 · `seq` 건너뛰기 · `exited()`)
 
 ## 한계 · 미실측

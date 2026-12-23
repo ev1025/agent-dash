@@ -1,6 +1,6 @@
-"""서버의 dashboard/var를 묶어 가져와 구글 드라이브에 올린다(PC 예약 작업용, 표준 라이브러리만)
+"""서버의 backend/var를 묶어 가져와 구글 드라이브에 올린다(PC 예약 작업용, 표준 라이브러리만)
 
-설정은 이 폴더의 backup.local.json(git 제외): {"ssh": "<SSH 별칭>", "remote": "<서버의 dashboard 폴더>", "folder": "<드라이브 폴더 ID>",
+설정은 이 폴더의 backup.local.json(git 제외): {"ssh": "<SSH 별칭>", "remote": "<서버에서 var가 든 폴더>", "folder": "<드라이브 폴더 ID>",
 "gws": "<gws 실행 파일>", "ssh_exe": "<ssh 실행 파일>", "keep": 7}. 기록은 backup.local.log에 한 번에 한 줄
 """
 import datetime

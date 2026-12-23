@@ -51,12 +51,12 @@
 - 키 값이 있는 곳: `var/keys/<이름>`(폴더 700 · 파일 600)과 claude · helper 프로세스 메모리, 요청 머리말뿐(상황판 코드 기준. 실제 CLI가 `~/.claude` 아래에 남기지 않는지와 요청이 가는 주소는 아래 '남는 위험')
 - 키 값이 없는 곳(가짜 claude 시험으로 고정. 기록 · stderr 기록 · 진행 흐름은 CLI 출력을 그대로 담아 실제 CLI는 배치 때 확인): 세션 meta · 기록 · stderr 기록 · 진행 흐름(SSE) · API 응답 · 턴 설정 파일 · claude 인자 · claude 환경 · 비용 장부 · 가짜 claude 호출 기록
 - 세션 도구가 키 파일을 읽는 것: 고정 거부 규칙은 글자 맞춤이라 흔한 꼴만 막는다(위 '거부 규칙이 덮는 것')
-  - `Read(//<저장소>/dashboard/var/**)`(`<저장소>`는 턴 설정을 쓸 때 실제 저장소 자리로 바뀜. 상태 폴더를 `AGENT_DASH_VAR`로 옮겼으면 그 폴더 읽기 거부도 더함): 내장 파일 도구와 Claude Code가 분석하는 `cat` · `head` 같은 파일 명령(절대 경로로 맞춤). 같은 명령 안의 `cd` 뒤 상대 경로를 맞게 푸는지는 미실측
-  - `Bash(*dashboard/var*)` · `Bash(*keys/key*)`: 하위 명령 글자에 그 글자가 있을 때. `cd ../dashboard && cat var/keys/key1` · `python3 -c "…open('var/keys/key1')…"`는 둘째 규칙에 걸린다(시험은 fnmatch로 흉내)
+  - `Read(//<저장소>/backend/var/**)`(`<저장소>`는 턴 설정을 쓸 때 실제 저장소 자리로 바뀜. 상태 폴더를 `AGENT_DASH_VAR`로 옮겼으면 그 폴더 읽기 거부도 더함): 내장 파일 도구와 Claude Code가 분석하는 `cat` · `head` 같은 파일 명령(절대 경로로 맞춤). 같은 명령 안의 `cd` 뒤 상대 경로를 맞게 푸는지는 미실측
+  - `Bash(*backend/var*)` · `Bash(*keys/key*)`: 하위 명령 글자에 그 글자가 있을 때. `cd ../backend && cat var/keys/key1` · `python3 -c "…open('var/keys/key1')…"`는 둘째 규칙에 걸린다(시험은 fnmatch로 흉내)
   - 못 막는 것: `cd var/keys && cat key1`처럼 경로를 나눈 명령(앞 Bash 호출에서 옮긴 작업 폴더 포함) · 변수나 따옴표로 숨긴 경로 · 이름 없이 읽는 명령(`grep -r . .`) · 스스로 파일을 여는 스크립트 · 같은 계정 프로세스의 메모리 읽기
   - 읽히면 키 값이 기록(`log.jsonl`) · 화면 · 진행 흐름과 Anthropic으로 가는 대화에 남는다. 같은 길로 세션 `meta.json`의 `billing`을 고치면 상황판을 다시 띄운 뒤 확인 창 없이 키로 과금된다(뜰 때 읽은 값으로 돈다)
   - 구독 로그인 토큰(`~/.claude/.credentials.json`)과 같은 처지이고 보안 경계가 아니다. 근본 대책(샌드박스 `denyRead` · 상황판 전용 계정)은 필요해지면
-- 작업 도구(조각 5)가 키 파일을 읽는 것: bwrap이 `/`를 통째로 읽기 전용으로 묶지만(`jobs.py` `command`) `jobs.masks()`가 `var/keys` · `var/run` · `var/token`과 사용자 인증 자리를 빈 자리로 덮어(조각 48) 도구는 키 파일을 읽지 못한다(`docs/jobs.md` '한계 · 미실측'). 기존 생성 코드를 빌려 도는 `m3d_preview`(조각 6)도 같은 칸 안이다
+- 작업 도구(조각 5)가 키 파일을 읽는 것: bwrap이 `/`를 통째로 읽기 전용으로 묶지만(`job_service.py` `command`) `jobs.masks()`가 `var/keys` · `var/run` · `var/token`과 사용자 인증 자리를 빈 자리로 덮어(조각 48) 도구는 키 파일을 읽지 못한다(`docs/jobs.md` '한계 · 미실측'). 기존 생성 코드를 빌려 도는 `m3d_preview`(조각 6)도 같은 칸 안이다
 - 기존 안전장치 그대로: Host · Origin 검사, 본문 크기 제한, 쿠키 입장, CSP, 화면은 글자로만, 자식 환경변수 허용 목록, 고정 거부 규칙, 훅 문지기, 등록 폴더 검사
 - 남는 위험
   - 작업 폴더 `.claude/settings.json`의 `apiKeyHelper`는 구독 세션에서도 돈다(시작 이벤트 검사가 턴을 멈추지만 명령은 이미 돈 뒤). 작업 폴더 설정의 훅과 같은 처지이고 등록 폴더는 사용자 것
@@ -96,7 +96,7 @@
   - 비용: 도구가 끝 줄 `result`에 비용(달러)을 적으면 실행기가 장부에 더한다. 없으면 "미확인". 시작 전 상한 검사는 세션과 같다
   - 세션 Bash의 `paid_api` 규칙(유료 API 부르기 막기)은 그대로 둔다(세션 안 스크립트는 키를 받지 않는다)
 
-## 테스트(`dashboard/tests/test_keys.py`, 가짜 claude)
+## 테스트(`backend/tests/test_keys.py`, 가짜 claude)
 
 - 과금 칸: 새 세션 `billing` `sub`, 목록 요약에 있음, 손으로 고친 값(`key9`)은 턴 400, 글이 아닌 값은 읽지 못한 세션
 - 설정 API: 키로 바꾸기(키 1 · 키 2)는 `confirm_billing` 없이 400 · 있으면 200 + note 줄, 모르는 값 422, 구독으로는 확인 없이, 턴 도는 중 409

@@ -19,8 +19,8 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
-import public_docs as pd
-from flows import StepFailed, job_result
+from app.services import public_docs_service as pd
+from app.services.flow_service import StepFailed, job_result
 
 HEAD = "[공공문서 흐름] "
 WRITE_TOOLS, READ_TOOLS, MODEL = "Read,Write,Edit", "Read", "opus"
