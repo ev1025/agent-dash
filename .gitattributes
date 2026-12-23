@@ -1,0 +1,2 @@
+# 윈도우에서 클론해도(core.autocrlf=true) LF로 받는다: 훅 · 셸 스크립트와 줄바꿈을 보는 시험이 LF를 전제한다
+* text=auto eol=lf
