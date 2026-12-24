@@ -50,7 +50,7 @@ def main() -> str:
                                stdout=out, stderr=subprocess.PIPE, timeout=1800, creationflags=NO_WINDOW)
         if r.returncode == 3:
             return "건너뜀: 서버에 var가 아직 없음"
-        if r.returncode or path.stat().st_size < 100:
+        if r.returncode not in (0, 1) or path.stat().st_size < 100:  # 1 = 묶는 사이 바뀐 · 지워진 파일이 있음(GNU tar, 묶음은 온전)
             raise RuntimeError(f"가져오기 실패(rc {r.returncode}): {r.stderr.decode('utf-8', 'replace')[-300:]}")
         size = path.stat().st_size
         gws(cfg, "drive", "files", "create", "--json", json.dumps({"name": name, "parents": [cfg["folder"]]}),

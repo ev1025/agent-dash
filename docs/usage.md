@@ -80,7 +80,7 @@
 1. 도는 턴 · 작업 · 흐름이 없는지 확인: 왼쪽 메뉴의 표시(Chat · 작업 `실행중 n`, Design · Docs `실행중` · `승인 대기`)와 `systemctl --user status agent-dash` · `systemctl --user status 'run-*.scope'`(3D 엔진 · 작업은 이쪽 묶음, 조각 25)의 프로세스 목록을 보여 주고 확인받는다(승인 대기는 재시작해도 그대로, 목록의 `claude -p /usage`는 머리줄 한도용 약 2초짜리라 도는 턴이 아님)
 2. `git pull` -> `cd backend && uv sync && uv run pytest`
    - 시험 앞뒤로 `git rev-parse HEAD`가 같은지 확인한다. 클론 하나를 여러 세션이 받아서, 시험이 도는 중에 다른 세션이 `git pull` 하면 그 커밋이 바꾼 시험만 실패로 나온다(시험 코드는 옛 것, 디스크는 새 것). 달라졌으면 다시 돌린다
-3. `systemctl --user restart agent-dash`(진행 중이던 턴 · 작업 · 흐름 실행은 "중단됨"으로 남는다. 세션이 띄운 장기 작업은 살고, 작업 칸의 도구는 끝난다. 흐름은 [이어 하기]로 멈춘 단계부터)
+3. 서비스 파일(`deploy/agent-dash.service`)이 바뀌었으면 먼저 `cp ../deploy/agent-dash.service ~/.config/systemd/user/` -> `systemctl --user daemon-reload`. 그다음 `systemctl --user restart agent-dash`(진행 중이던 턴 · 작업 · 흐름 실행은 "중단됨"으로 남는다. 세션이 띄운 장기 작업은 살고, 작업 칸의 도구는 끝난다. 흐름은 [이어 하기]로 멈춘 단계부터)
 4. 문제가 있으면 직전 커밋으로 되돌리고 다시 시작
 
 ## 토큰 교체 · 분실
@@ -431,6 +431,7 @@
 - 이름 `agent_dash_var_<날짜>_<시각>.tar.gz`, 최근 7개(`keep`)만 남기고 나머지는 드라이브 휴지통으로(지우지 않음). 폴더의 다른 파일은 건드리지 않는다
 - 설정: `deploy/backup.local.json`(git 제외): `ssh`(SSH 별칭) · `remote`(서버에서 `var`가 든 폴더, 곧 `<저장소>/backend`) · `folder`(드라이브 폴더 ID) · `gws` · `ssh_exe`(실행 파일 경로) · `keep`
 - 기록: `deploy/backup.local.log`에 한 번에 한 줄(올림 · 건너뜀 · 실패). 서버에 `var`가 없으면(배치 전) 건너뛴다. 접속은 한 번만 하고 다시 시도하지 않는다(인증 실패 누적 방지)
+- 묶는 사이 바뀌거나 지워진 파일이 있으면 tar가 1로 끝나지만 묶음은 온전해 그대로 올린다. 2 이상 · 접속 실패 · 빈 묶음만 실패로 적는다
 - 예약: 작업은 직접 만든다. 윈도우 작업 스케줄러에 하루 한 번 `pythonw.exe <저장소>/deploy/backup_var.py`(창 없이, PC가 꺼져 있었으면 켜진 뒤 실행)를 등록한다. PC가 꺼진 날은 건너뛴다
 - 되돌리기: 드라이브에서 받은 묶음을 서버의 `backend/`에서 풀고(`tar -xzf`), 토큰 · 키는 새로 둔다
 - 한계: 도는 중의 sqlite 파일을 그대로 묶어, 쓰는 순간과 겹치면 그 파일만 깨질 수 있다(하루 전 묶음을 쓴다)

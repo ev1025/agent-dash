@@ -1019,11 +1019,14 @@ class Docs:
         return entry or {}
 
     def _refuse(self, p: Project, name: str, kind: str) -> tuple[int, str] | None:
-        """그 프로젝트 실행이 도는 중 · 같은 이름 · 같은 형식 서식이 이미 있음 -> 409"""
+        """그 프로젝트 실행이 도는 중 · 같은 이름 · 같은 형식 서식이 이미 있음 · 기록이 깨짐 -> 409"""
         run = self.run_of(p.name)
         if run and run.meta["status"] in flows.ACTIVE:
             return 409, "이 프로젝트의 실행이 도는 중입니다(Claude가 읽는 동안에는 자료를 바꾸지 않음). 승인 대기 · 끝난 뒤 다시"
-        files = (p.load() or {"files": []})["files"]
+        doc = p.load()
+        if doc is None and (p.keep / "project.json").exists():  # 빈 목록으로 덮지 않게
+            return 409, "프로젝트 기록(project.json)을 읽지 못했습니다"
+        files = (doc or {"files": []})["files"]
         if any(f["name"] == name for f in files):
             return 409, "같은 이름의 파일이 이미 있습니다(지운 뒤 다시 올리세요)"
         ext = name.rsplit(".", 1)[-1].lower()

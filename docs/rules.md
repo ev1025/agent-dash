@@ -147,7 +147,7 @@
 | `write_outside` · 등록 안 된 폴더에 쓰기 막기 | Write · Edit · NotebookEdit | 대상의 실제 경로(링크 · `..`를 푼 것)가 등록 폴더(`work_dirs`, 흐름 차례는 그 세션 작업 폴더 하나) 모두의 밖(`os.path.commonpath([경로, 폴더]) == 폴더`로 비교, PC는 `normcase`, 드라이브가 다르면 밖, 풀지 못한 경로도 막음): `/tmp/x` · `~/.claude/skills/x/SKILL.md` · 밖을 가리키는 링크 · 등록 폴더가 `/w/a`일 때 `/w/a-x/f` / 등록 폴더 안, plan 모드(훅 입력 `permission_mode` `plan`)일 때만 `~/.claude/plans/`(계획 파일 자리, 실측 C17) | 다른 작업 폴더를 고치지 않게. 임시 파일도 작업 폴더 안에. 셸 쓰기(`>` · `cp` · `sed -i`)는 못 봄 |
 | `paid_api` · 유료 API 부르기 막기 | Bash | 명령 글, 그리고 실행 토막(5.4절)에서 이름이 나온 스크립트(`.py` · `.sh` · `.js` · `.mjs` · `.ts` · `.ipynb`, 일반 파일 1MiB 이하, 8개까지, 노트북은 코드 칸만, 그 토막의 기준 폴더로 찾음)의 내용에서 `api.anthropic.com` · `api.openai.com` · `generativelanguage.googleapis.com` · `ANTHROPIC_API_KEY` · `OPENAI_API_KEY` · `GEMINI_API_KEY` · `GOOGLE_API_KEY` · `import` · `from`의 `anthropic` · `openai` · `google.genai` · `google.generativeai` · `claude_agent_sdk` / `cat x.py` · `cp a.py .` · `find . -name a.py` · `python < a.py`는 내용을 보지 않음 | 유료 API는 사전 승인. 스크립트가 불러오는 다른 모듈 · 파일에서 읽은 키는 못 봄 |
 | `env_read` · `.env` 읽기 막기 | Read · Bash | Read 경로(적은 이름 · 실제 경로의 이름) · 명령 낱말의 `.env` · `.env.<무엇>` · 글롭(`cat .env*` · `./.env?`) / `.env.example` · `.sample` · `.template` · `.envrc` | 키가 대화(Anthropic 서버)로 올라가지 않게. 스크립트가 안에서 읽는 것은 그대로, `grep -r KEY .`처럼 이름 없이 읽는 것은 못 봄 |
-| `nested_claude` · 세션 안에서 claude · agy 띄우기 막기 | Bash | 낱말 `claude` · `agy` 뒤 같은 토막에 `-`로 시작하는 낱말, 또는 명령 자리(감싸는 낱말 뒤 포함)의 `claude` · `agy`(옵션이 없어도): `claude -p …` · `~/.local/bin/claude --resume x` · `claude '글'` · `echo 글 \| claude` · `timeout 600 claude hi` · `claude mcp add …` / `grep -r claude .` · `cat ~/.claude/x` · `claude_settings.json` · `which claude` · `command -v claude` | 안에서 띄운 claude · agy는 이 훅 · 막는 명령을 거치지 않고 구독 사용량을 쓴다 |
+| `nested_claude` · 세션 안에서 claude · agy 띄우기 막기 | Bash | 낱말 `claude` · `agy` 뒤 같은 토막에 `-`로 시작하는 낱말(이름을 찾기만 하는 읽기 토막 `reads_only`는 뺌. 셸 · 스크립트를 돌리는 토막이 같은 명령에 있으면 빼지 않음), 또는 명령 자리(감싸는 낱말과 그 옵션 값 뒤, `find -exec` 뒤 포함)의 `claude` · `agy`(옵션이 없어도): `claude -p …` · `~/.local/bin/claude --resume x` · `claude '글'` · `echo 글 \| claude` · `timeout 600 claude hi` · `ls \| xargs -I {} claude {}` · `find . -exec claude {} \;` · `claude mcp add …` / `grep -r claude .` · `grep -rn claude --include=*.py .` · `ls claude -la` · `cat ~/.claude/x` · `claude_settings.json` · `which claude` · `command -v claude` | 안에서 띄운 claude · agy는 이 훅 · 막는 명령을 거치지 않고 구독 사용량을 쓴다 |
 | `skill_slash` · 막은 슬래시 명령을 Skill 도구로 부르기 막기 | Skill | 입력 `skill`(앞 `/`를 뗌, 대소문자 무시)이 화면에서 막는 슬래시 이름(`turns.blocked_slash`: Claude는 `BLOCKED_SLASH` 23개, Antigravity는 `AGY_BLOCKED_SLASH`)이거나 `mcp__`로 시작: `update-config` · `/loop` · `schedule` · `mcp__x__y` / `review` · `my-skill` | 화면에서 막은 설정 바꾸기 · 비용 · 예약 명령을 모델이 Skill 도구로 부르는 길도 막는다 |
 | `data_ro` · data1 ~ data4 쓰기 막기 | Bash | 셸 쓰기의 대상 자리가 `/mnt/data1` ~ `data4` 안(5.5절) | GPU 서버 공용 디스크(다른 사람 자료 · 원본)는 읽기만. 프로그램 안의 쓰기는 못 본다 |
 | `gpu_env` · GPU 0 밖 지정 막기 | Bash | 명령과 실행하는 스크립트의 0이 아닌 GPU 지정(5.6절) | GPU 서버는 GPU 0만(다른 GPU는 다른 작업) |
@@ -167,7 +167,8 @@
   - 기준 폴더는 훅 입력의 `cwd`에서 시작해 `cd` · `pushd` · `popd` · `cd -`로 옮기고, `( )`가 끝나면 되돌림(`$( )` 안은 따로 나눠 바깥에 안 번짐)
   - 안쪽 셸 글은 3겹까지 다시 나눔: 명령 자리의 글(`bash -c "…"` · `eval '…'` · `watch '…'`), 셸 뒤 `-c` 값(`find -exec sh -c '…'`), 명령 치환 `$( )` · 백틱의 안쪽 글, 셸로 보내는 here-doc
 - 토막(`Seg`): 낱말 · 쓰는 리다이렉트 대상 · here-doc 본문 · 원문 · 기준 폴더 · 겹 · 파이프(앞 토막에서 `|`로 받음) · 실행 토막 여부
-- 명령 자리(`command_at`): 앞의 이름=값과 감싸는 낱말(`nohup` · `setsid` · `time` · `exec` · `command` · `env` · `nice` · `timeout` · `xargs` · `bash` · `watch` · `eval` · 셸 제어 낱말 등, 그 옵션 · 숫자 값)을 건너뛴 첫 낱말
+- 명령 자리(`command_at`): 앞의 이름=값과 감싸는 낱말(`nohup` · `setsid` · `time` · `exec` · `command` · `env` · `nice` · `timeout` · `xargs` · `bash` · `watch` · `eval` · 셸 제어 낱말 등, 그 옵션 · 옵션 값 한 낱말(`xargs -I {}` · `timeout -s KILL`, 표 `WRAP_VALUE`) · 숫자 값)을 건너뛴 첫 낱말
+- 드문 꼴의 한계: `case` 갈래 이름 · 배열 · `[[ =~ ]]` 안의 `claude`는 띄우는 것으로 보아 막고, 옵션 없는 글을 셸에 넘기는 `echo 'claude hi' | bash`는 지나간다
 - 실행 토막(`run_seg`): 명령 자리가 실행기(`python*` · `uv` · `bash` · `sh` · `node` · `jupyter` · `source` · `.` · `torchrun` · `accelerate` · `pytest` · `ipython`) · `./…` · `../…` · 스크립트 경로(`scripts/run.sh` · 절대 경로)이거나, 어느 자리든 실행기 이름(`conda run -n x python a.py`. `.` · `source`는 명령 자리만, `python*`은 `python3.12`처럼 이름 전체)
 - 스크립트 훑기(`scripts`): 실행 토막에서 이름이 나온 스크립트를 그 토막의 기준 폴더로 찾음(확장자 · 일반 파일 · 1MiB · 8개까지, 노트북은 코드 칸만). `cat ./a.py` · `cp a.py .` · `find . -name a.py` · `python < a.py` · `for f in a.py; do python $f; done`은 안 읽고, `scripts/run.sh` · 절대 경로 실행 · `pytest a.py` · `conda run -n x python a.py`는 읽음
 
@@ -495,7 +496,7 @@
 - 훅 파일은 그 worktree의 `deploy/check_push.py`를 부르고 결과는 표준 오류로 낸다(git이 푸시하는 worktree 뿌리에서 부름)
   - 검사기가 없거나 `--pre-push`를 모르는 옛 것(조각 35 전)이면, python이 없으면 까닭을 적고 멈춘다. 그 밖에 검사가 못 돌아도 0이 아니라 멈춘다. 옛 검사기가 든 checkout · worktree는 `main`을 받으면 풀린다
   - python은 `python`, 없으면 `python3`
-  - 저장소는 LF로 받는다(CRLF로 바뀐 훅은 윈도우에서는 돌지만 리눅스에서는 끝나지 않고 멈춘다)
+  - 저장소는 LF로 받는다(`.gitattributes`가 윈도우 클론에서도 LF로 풀리게 함. CRLF로 바뀐 훅은 윈도우에서는 돌지만 리눅스에서는 끝나지 않고 멈춘다)
 - 설치: 공용 `.git/hooks/`에 한 번 복사하면 모든 worktree에 걸림(`core.hooksPath`는 안 씀, worktree에서 `git rev-parse --git-path hooks`는 공용 `.git/hooks`)
 - 훅을 끄는 `git push --no-verify` · `core.hooksPath`(`-c`나 저장소 설정)는 쓰지 않는다
 - GPU 서버는 받기만 해서 훅을 두지 않는다

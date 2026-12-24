@@ -178,7 +178,14 @@ CAUGHT = {
     "nested_claude": ["claude -p hi", "~/.local/bin/claude --resume x", "echo q | claude -p",
                       # 옵션 없이도 셸에서는 묻고 끝나는 꼴로 돈다
                       "claude '정리해 줘'", "timeout 600 claude hi", "echo q | claude", "claude < q.txt", "cd a && agy hi",
-                      "claude", "echo $(claude hi)", "bash -c 'claude hi'", "claude mcp add x"],
+                      "claude", "echo $(claude hi)", "bash -c 'claude hi'", "claude mcp add x",
+                      # 감싸는 낱말의 옵션 값 뒤 · find -exec 뒤도 명령 자리
+                      "ls *.md | xargs -I {} claude '{} 요약'", "ls | xargs -d '\\n' claude", "timeout -s KILL 60 claude hi",
+                      "env -u A claude hi", "stdbuf -o L claude hi", "find . -name '*.md' -exec claude {} \\;",
+                      "find . -execdir timeout 60 agy {} +", "grep x $(claude -p hi)", "find . -exec claude -p {} \\;",
+                      "env -u -u claude hi", "xargs -I -n claude hi < f", "find . -exec ls {} \\; -exec claude {} \\;",
+                      "cat <<< 'claude -p hi' | bash", "cat <<< 'claude -p hi' > a.sh; bash a.sh",
+                      "grep -rh 'claude -p' x.md | xargs -I{} sh -c '{}'"],
     # 조각 48: data1 ~ data4가 셸 쓰기의 대상 자리(리다이렉트 · 쓰기 명령 인자 · cd 뒤 상대 경로)
     "data_ro": ["echo x > /mnt/data1/a", "echo x >> /mnt/data4/log", "cp a /mnt/data2/b",
                 "ls | tee /mnt/data4/l.txt", "mkdir -p /mnt/data2/new", "sed -i s/a/b/ /mnt/data1/f",
@@ -244,7 +251,11 @@ SPARED = {
     "nested_claude": ["grep -r claude .", "cat ~/.claude/x", "cat claude_settings.json", "which claude", "ls claude",
                       "command -v claude", "cd claude && ls", "python claude/run.py", "./claude/run.sh", "vi claude.md",
                       "grep claude a.txt | head", "git commit -m 'claude 규칙'", "echo claude", "ls  # claude hi",
-                      "cat > n.md <<'EOF'\nclaude hi\nEOF"],
+                      "cat > n.md <<'EOF'\nclaude hi\nEOF",
+                      # 이름을 찾기만 하는 읽기 명령은 뒤에 옵션이 와도 지나감
+                      "grep -rn claude --include=*.py .", "find . -name claude -type d", "ls claude -la",
+                      "git log --author claude -n 5", "xargs -I {} cp {} claude < l.txt",
+                      "timeout -s KILL 60 cat claude"],
     "data_ro": ["cp /mnt/data2/a ./", "ln -s /mnt/data2/m.pt ./m.pt", "cat /mnt/data1/a | head",
                 "setsid nohup python train.py --data /mnt/data2/ds.yaml > log.txt 2>&1 < /dev/null &",
                 "python x.py > /dev/null 2>&1", "dd if=/mnt/data1/a of=b", "grep -rn install /mnt/data2/README.md",
@@ -336,7 +347,7 @@ def test_off_rule_is_skipped():
                                  # 재검토: --device 뒤 긴 공백 · 쓰기 명령 이름이 아주 많은 토막 · 닫히지 않은 $( · 백틱 · $((
                                  "python t.py --device" + " " * 50_000 + "x", "echo " + "cp " * 20_000,
                                  "rm " * 20_000, "$(" * 25_000, "a $(b " * 25_000, "`" * 100_001, "$((" * 25_000,
-                                 "x $(a (b (c (d " * 5_000])
+                                 "x $(a (b (c (d " * 5_000, "find . " + "-exec " * 100_000])
 def test_long_commands_are_fast(cmd):
     t = time.monotonic()
     bash(cmd)

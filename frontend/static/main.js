@@ -36,6 +36,7 @@ let settingsSid = null, settingsAnchor = null;
 let slashIdx = 0, slashHits = [];
 let gateSeen = null;      // 마지막으로 본 규칙 변경 번호(gate.last.id). 처음 조회는 알림 없이 기준만 잡는다
 const drafts = new Map(); // 세션마다 쓰던 글(메모리에만, 새 세션은 "__new__")
+const attached = new Map(); // 세션마다 붙인 파일(drafts와 같은 칸). 하나로 두면 세션을 바꿀 때 다른 대화로 따라간다
 const draft = { name: "", engine: "claude", model: "sonnet", permission_mode: "auto", effort: "medium", work_dir: "" };
 let openTabs = [];
 try {
@@ -763,7 +764,7 @@ const openStream = () => mainPane.openStream();
 const closeStream = () => mainPane.closeStream();
 const restart = () => mainPane.restart();
 
-// 요청: 모두 15초 제한. 401이면 입장 화면으로 ------------------------------------
+// 요청: 15초 제한(보내기만 45초). 401이면 입장 화면으로 ------------------------------------
 async function request(path, opt = {}, ms = 15000) {
   const r = await fetch(path, { ...opt, signal: AbortSignal.timeout(ms) });
   if (r.status === 401) {
@@ -788,7 +789,8 @@ async function post(path, body, lost = "요청의 답을 받지 못했습니다(
     }
   };
   try {
-    const r = await request(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const r = await request(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) },
+      path.endsWith("/messages") ? 45000 : undefined);  // 보내기는 서버가 이어받기 요약(25초) · 로그인 확인(10초)을 마칠 때까지
     if (r.ok) return await r.json();
     const d = (await r.json().catch(() => ({}))).detail;  // 검사 실패(422)는 목록으로 온다
     say(typeof d === "string" ? d : Array.isArray(d) ? d.map((x) => x.msg).join(", ") : `오류 ${r.status}`);
@@ -1990,13 +1992,13 @@ async function sendSplit(slot) {
   const ok = await post(`/api/sessions/${sid}/messages`, { text: payloadText }, LOST_SEND);
   slot.sending = false;
   if (ok) {
-    drafts.delete(sid);
+    if (slot.sid === sid || drafts.get(sid)?.trim() === text) drafts.delete(sid);
     slot.pendingFiles = [];
     drawAttachTo(slot.attList, slot.pendingFiles);
     slot.slashPop.hidden = true;
     slot.slashHits = [];
     if (slot.sid === sid) {
-      slot.text.value = "";
+      if (slot.text.value.trim() === text) slot.text.value = "";
       slot.ctrl.setBusy(true);
       slot.ctrl.stickBottom();
     }
@@ -2584,6 +2586,7 @@ async function deleteSession(sid) {
   const ok = await post(`/api/sessions/${sid}/delete`, {});
   if (!ok) return;
   drafts.delete(sid);
+  attached.delete(sid);
   if (list?.sessions) list.sessions = list.sessions.filter((s) => s.id !== sid);
   const holder = findPaneHoldingSession(sid);
   if (holder) closeTabInPane(holder, sid);
@@ -2654,10 +2657,13 @@ function switchTo(id) {
     return;
   }
   drafts.set(current ?? NEW_DRAFT, box.value);
+  attached.set(current ?? NEW_DRAFT, pendingFiles);
   current = id || null;
   if (current) addTab(current);
   setActivePane("main");
   box.value = drafts.get(current ?? NEW_DRAFT) ?? "";
+  pendingFiles = attached.get(current ?? NEW_DRAFT) ?? [];
+  drawAttach();
   if (!$("chat").hidden) {
     const wantHash = current ? `#chat/${current}` : "#chat";
     if (location.hash !== wantHash) history.replaceState(null, "", wantHash);  // 대화 화면일 때만 주소에
@@ -2936,6 +2942,7 @@ async function send() {
   sending = true;
   $("dock-err").hidden = true;
   updateComposer();
+  const files = [...pendingFiles];
   let sid = current;
   if (!sid) {
     const body = {
@@ -2957,12 +2964,14 @@ async function send() {
     if (list && !sessionOf(created.id)) list.sessions.unshift(created);
     addTab(created.id);
     sid = created.id;
-    box.value = "";
+    drafts.set(sid, text);  // 적은 글은 새 세션 입력창으로 옮긴다: 첨부 · 보내기가 실패해도 남게
+    attached.set(sid, current ? files : pendingFiles);  // 만드는 사이 다른 세션으로 옮겼으면 pendingFiles는 그 세션 것
     switchTo(sid);
     drafts.delete(NEW_DRAFT);
+    attached.delete(NEW_DRAFT);
   }
-  const uploaded = pendingFiles.length
-    ? await uploadAttachments(sid, pendingFiles, (msg) => line("error", msg))
+  const uploaded = files.length
+    ? await uploadAttachments(sid, files, (msg) => line("error", msg))
     : [];
   if (!uploaded) {
     sending = false;
@@ -2975,11 +2984,13 @@ async function send() {
   const ok = await post(`/api/sessions/${sid}/messages`, { text: payloadText }, LOST_SEND);  // 못 받으면 입력은 남긴다
   sending = false;
   if (ok) {
-    drafts.delete(sid);
-    pendingFiles = [];
-    drawAttach();
+    if (current === sid || drafts.get(sid)?.trim() === text) drafts.delete(sid);
+    const left = (current === sid ? pendingFiles : attached.get(sid) ?? []).filter((f) => !files.includes(f));
+    attached.set(sid, left);
     if (current === sid) {
-      box.value = "";
+      pendingFiles = left;
+      drawAttach();
+      if (box.value.trim() === text) box.value = "";  // 보내는 사이 쓴 다음 글은 남긴다
       mainPane.setBusy(true);
     }
     const s = sessionOf(sid);
@@ -2989,8 +3000,6 @@ async function send() {
     if (current === sid) {  // 내가 보낸 글은 위로 올려 둔 채였어도 따라간다
       mainPane.stickBottom();
     }
-  } else if (current === sid && !box.value) {
-    box.value = text;
   }
   updateComposer();
   refreshSoon();

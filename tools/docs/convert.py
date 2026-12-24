@@ -32,6 +32,7 @@ NAME = re.compile(r"""(?![ .])[^/\\:*?"<>|]{1,80}(?<![ .])""")  # 프로젝트 �
 FONT = "맑은 고딕"
 SOFFICE_S = 300
 PAGE = re.compile(rb"/Type\s*/Page(?![a-zA-Z])")  # pypdf가 없을 때의 쪽 세기(객체 묶음 PDF는 0 -> 못 셈)
+CONTROL = re.compile(r"[\x00-\x08\x0e-\x1f\ufffe\uffff]")
 PLACE = re.compile(r"\{\{[^{}]*\}\}")
 BOLD = re.compile(r"\*\*(.+?)\*\*")
 SEP = re.compile(r"^[\s|:-]+$")
@@ -109,6 +110,11 @@ def count_pages(pdf: Path) -> int | None:
         return n or None
     except Exception:  # noqa: BLE001  깨진 PDF: 못 셈(경고는 부르는 쪽)
         return None
+
+
+def read(path: Path) -> str:
+    """초안 · 목차 글. XML에 못 쓰는 제어 문자는 뺀다(PPT에서 붙여 넣은 줄바꿈 \\x0b · 쪽 넘김 \\x0c는 빈칸)"""
+    return CONTROL.sub("", re.sub(r"[\x0b\x0c]", " ", path.read_text(encoding="utf-8", errors="replace")))
 
 
 def leftover(texts) -> list:
@@ -637,8 +643,8 @@ def main() -> int:
     out, ext = Path(a.out), "pptx" if slides else "docx"
     files = [p for p in sorted((work / "draft").glob("[0-9][0-9]_*.md"))
              if p.is_file() and p.read_text(encoding="utf-8", errors="replace").strip()]
-    drafts = [p.read_text(encoding="utf-8", errors="replace") for p in files]
-    toc = (work / "toc.md").read_text(encoding="utf-8", errors="replace") if (work / "toc.md").is_file() else ""
+    drafts = [read(p) for p in files]
+    toc = read(work / "toc.md") if (work / "toc.md").is_file() else ""
     lines = [line.strip() for line in toc.splitlines() if line.strip()]
     head = {}  # 첫 줄(제목) 아래 첫 # 줄 앞의 '분위기:' · '부제:' 줄(조각 20-2)
     for line in lines[1:]:

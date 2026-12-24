@@ -1305,7 +1305,8 @@ class Runner:
         return {"limit": self.cfg["key_daily_usd"], "spent": None}
 
     def _summarize_older(self, s: Session, prev_summary: str, older_text: str) -> str:
-        """이전 대화를 가벼운 모델로 핵심 요약해 세션 폴더의 summary.md에 저장한다"""
+        """이전 대화를 가벼운 모델로 핵심 요약해 세션 폴더의 summary.md에 저장한다. 실패하면 빈 글(원문 2만 자로):
+        옛 요약을 돌려주면 그 뒤 ~ 최근 3턴 앞의 대화가 말없이 빠진다"""
         prompt = (
             "다음 이전 대화를 새 대화에서 바로 이어받을 수 있도록 핵심만 간결하게 정리하라.\n"
             "형식: 목표 / 확정된 결정 / 수정한 파일 / 남은 작업 / 주의사항\n"
@@ -1331,7 +1332,7 @@ class Runner:
                 return summary
         except (OSError, subprocess.TimeoutExpired, ValueError, TypeError):
             pass
-        return prev_summary
+        return ""
 
     def _build_handoff_prefix(self, s: Session) -> str:
         sum_path = s.dir / "summary.md"
@@ -1356,6 +1357,11 @@ class Runner:
         """턴을 받는다. 거절이면 (HTTP 코드, 문구). 순서는 docs/chat.md 4.2절"""
         s.load()  # 큰 기록을 읽는 동안 다른 세션을 막지 않게 전체 잠금 밖에서
         handoff = bool(s.meta.get("handoff"))
+        if handoff:  # 거절할 보내기에 요약(claude 1회, 25초까지)을 돌리지 않게 먼저 본다
+            if s.meta.get("status") != "idle":
+                return 409, "진행 중인 턴이 있습니다"
+            if text.startswith("/"):
+                return 400, "이어받기가 켜진 동안은 슬래시 명령을 보낼 수 없습니다(설정에서 이어받기를 끄거나 일반 메시지로)"
         prefix = self._build_handoff_prefix(s) if handoff else ""  # 긴 기록 훑기 · 요약 생성도 전체 잠금 밖에서
         with self.lock:
             m = s.meta
@@ -1371,8 +1377,6 @@ class Runner:
             problem = self.policy.flow_problem(m)  # 이 턴에 붙는 흐름 규칙 파일이 깨졌으면 받지 않는다(조각 7)
             if problem:
                 return 503, problem
-            if m.get("handoff") and text.startswith("/"):
-                return 400, "이어받기가 켜진 동안은 슬래시 명령을 보낼 수 없습니다(설정에서 이어받기를 끄거나 일반 메시지로)"
             problem = check_settings()
             if problem:
                 return 503, problem
@@ -1394,8 +1398,9 @@ class Runner:
             with s.lock:
                 s.proc, s.stop_requested, s.fail_reason, s.finishing = None, False, None, False
                 fields = {"status": "running", "updated": now_iso()}
-                if not m.get("name"):
-                    fields["name"] = text.splitlines()[0][:30]
+                if not m.get("name"):  # 화면이 앞에 붙인 첨부 목록은 이름으로 쓰지 않는다
+                    said = text.partition("\n\n")[2].strip() if text.startswith("[첨부 파일]\n") else ""
+                    fields["name"] = (said or text).splitlines()[0][:30]
                 try:
                     s.set(**fields)  # 띄우기 전에 상황판이 죽어도 다시 뜰 때 '중단됨'을 붙이게
                 except BaseException:
@@ -1496,14 +1501,15 @@ class Runner:
         sub = root / s.meta["id"][:8]
         if root.is_symlink() or sub.is_symlink():
             return 400, "올바르지 않은 첨부 경로입니다"
-        root.mkdir(parents=True, exist_ok=True)
-        with contextlib.suppress(FileExistsError), open(root / ".gitignore", "xb") as f:  # 첨부가 작업 폴더 git에 담기지 않게
-            f.write(b"*\n")
-        sub.mkdir(exist_ok=True)
         part = sub / f".part-{uuid.uuid4().hex}"
-        dest = sub / f"{uuid.uuid4().hex[:8]}_{clean}"
+        # 앞에 붙는 9자까지 255바이트(파일 이름 상한) 안으로: 긴 이름은 뒤쪽(확장자 쪽)을 남긴다
+        dest = sub / f"{uuid.uuid4().hex[:8]}_{clean.encode()[-246:].decode('utf-8', 'ignore')}"
         total = 0
         try:
+            root.mkdir(parents=True, exist_ok=True)
+            with contextlib.suppress(OSError), open(root / ".gitignore", "xb") as f:  # 첨부가 작업 폴더 git에 담기지 않게
+                f.write(b"*\n")
+            sub.mkdir(exist_ok=True)
             with open(part, "wb") as f:
                 async for chunk in chunks:
                     if not chunk:
@@ -1516,15 +1522,14 @@ class Runner:
                 raise ValueError("empty")
             os.replace(part, dest)
         except ValueError as e:
-            with contextlib.suppress(OSError):
-                part.unlink()
             if str(e) == "too_large":
                 return 413, "파일이 너무 큽니다(20MiB까지)"
             return 400, "빈 파일입니다"
         except OSError:
+            return 500, "파일을 저장하지 못했습니다(작업 폴더의 쓰기 권한 · 디스크를 확인하세요)"
+        finally:  # 연결이 끊긴 올리기(ClientDisconnect)도 조각 파일을 남기지 않게
             with contextlib.suppress(OSError):
                 part.unlink()
-            return 500, "파일을 저장하지 못했습니다"
         return 201, {"name": clean, "path": str(dest), "size": total}
 
     def stop(self, s: Session) -> bool:
@@ -2110,5 +2115,8 @@ class Runner:
             return  # 쉬는 세션은 기록을 읽지 않는다
         pid = m.get("pid")
         killed = kill_if_same(pid, m.get("pid_start"), m.get("pid_cmd"))
-        s.add("turn", {"state": "interrupted", "killed_pid": pid if killed else None})
-        s.set(status="idle", pid=None, pid_start=None, pid_cmd=None)
+        # 기록 하나를 못 읽거나 못 써도(디스크 가득 · 권한) 상황판은 뜨게. set은 메모리 값을 먼저 바꾼다
+        with contextlib.suppress(OSError):
+            s.add("turn", {"state": "interrupted", "killed_pid": pid if killed else None})
+        with contextlib.suppress(OSError):
+            s.set(status="idle", pid=None, pid_start=None, pid_cmd=None)

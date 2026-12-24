@@ -517,3 +517,27 @@ test("답 보내기(조각 68): 자료를 올리느라 기다리는 사이 다�
   assert.deepEqual(sent.map((p) => [p.url, JSON.parse(p.opt.body)]), [["/api/runs/r1/resume", { action: "approve", feedback: "이것만" }]]);
   pending.splice(0);
 });
+
+test("받지 못한 작업: 지워진 작업의 주소(뒤로 가기)를 열면 앞에 보던 작업의 이름 · 단추를 남기지 않음, 다시 받으면 보임", async () => {
+  mod.route("r1");
+  await open("waiting");
+  pending.splice(0);
+  mod.route("gone");
+  pending.splice(0, 1)[0].resolve({ status: 404, ok: false, json: async () => ({ detail: "없는 실행입니다" }) });
+  await settle();
+  assert.deepEqual([els["run-view"].hidden, els["flows-err"].textContent], [true, "없는 실행입니다"]);
+  mod.refresh();  // 15초 목록이 와도 그대로
+  reply("/api/workflows", { flows: [flow], runs: [{ ...run, status: "waiting" }], engine: "ok", broken: [] });
+  await settle();
+  assert.equal(els["run-view"].hidden, true);
+  mod.route("r1");
+  await open("waiting");
+  assert.equal(els["run-view"].hidden, false);
+  pending.splice(0);
+  mod.choose("r1");  // 보던 작업의 조회가 끊긴 것이면 보던 내용은 남긴다
+  pending.splice(0, 1)[0].resolve({ status: 503, ok: false, json: async () => ({ detail: "잠시" }) });
+  await settle();
+  assert.equal(els["run-view"].hidden, false);
+  mod.route("");
+  pending.splice(0);
+});

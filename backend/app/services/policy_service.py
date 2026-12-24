@@ -185,11 +185,19 @@ def paid(q) -> bool:
 
 
 def nested(q) -> bool:
-    """claude · agy를 띄우는 명령: 뒤에 옵션이 붙은 낱말(어느 자리든), 또는 명령 자리의 이름(셸에서는 옵션 없는 claude '글' ·
-    echo 글 | claude 도 묻고 끝나는 꼴로 돈다). 자리만 묻는 command -v claude는 뺀다"""
-    if q.found & {"claude -", "agy -"}:
+    """claude · agy를 띄우는 명령: 뒤에 옵션이 붙은 낱말(어느 자리든. 이름을 찾기만 하는 읽기 토막은 빼되, 셸 · 스크립트를 돌리는
+    토막이 같이 있으면 빼지 않음: cat <<< 'claude -p' | bash), 또는 명령 자리 · find -exec 뒤의 이름(셸에서는
+    옵션 없는 claude '글' · echo 글 | claude 도 묻고 끝나는 꼴로 돈다). 자리만 묻는 command -v claude는 뺀다"""
+    flags = {"claude -", "agy -"}
+    if q.found & flags and (any(s.run for s in walked(q))
+                            or any(scan([s]) & flags and not reads_only(s) for s in q.segs)):
         return True
-    for words in (s.words for s in walked(q)):
+    segs = [s.words for s in walked(q)]
+    for w in segs[:]:
+        if "find" in map(name_of, w):
+            at = [k for k, x in enumerate(w) if x in ("-exec", "-execdir", "-ok", "-okdir")]
+            segs += [w[a + 1:b] for a, b in zip(at, [*at[1:], len(w)])]
+    for words in segs:
         i = command_at(words)
         if i < len(words) and name_of(words[i]) in ("claude", "agy") and not (
                 "command" in words[:i] and {"-v", "-V"} & set(words[:i])):
@@ -240,6 +248,9 @@ SKIP = re.compile(r"[A-Za-z_]\w*=.*|-.*|\d[\d.]*[smhd]?")  # 앞의 이름=값 �
 FILE_WRITES = {"tee", "touch", "truncate", "mkdir"}  # 옵션이 아닌 인자 모두가 쓰는 자리
 REMOVES = {"rm", "rmdir", "unlink", "shred"}  # 인자 모두(지우기라 조상 폴더도)
 WRITERS = {"cp", "install", "ln", "mv", "dd", "sed", "find", *FILE_WRITES, *REMOVES}
+XARGS_VALUE = {"-n", "-P", "-L", "-s", "-d", "-E", "-a"}  # 값 한 낱말을 받는 xargs 옵션
+WRAP_VALUE = {"xargs": XARGS_VALUE | {"-I"}, "timeout": {"-s", "-k", "--signal", "--kill-after"}, "exec": {"-a"},
+              "env": {"-u", "-C", "--unset", "--chdir"}, "stdbuf": {"-i", "-o", "-e"}}  # 감싸는 낱말 -> 값 한 낱말을 받는 옵션
 TARGET_OPT = re.compile(r"-[A-Za-z]*?t(.*)")  # cp · mv · ln · install의 -t(묶음 -rt · 붙은 값 -t/x도)
 
 
@@ -267,10 +278,17 @@ def heredoc(cmd: str, pos: int, delim: str, tabs: bool) -> tuple[str, int]:
 
 
 def command_at(words: list) -> int:
-    """토막의 명령 자리: 앞의 이름=값과 감싸는 낱말(그 옵션 · 숫자 값) · 셸 제어 낱말을 건너뛴 첫 낱말"""
-    i = 0
-    while i < len(words) and (name_of(words[i]) in WRAPS or i and SKIP.fullmatch(words[i])
-                              or "=" in words[i] and SKIP.fullmatch(words[i])):
+    """토막의 명령 자리: 앞의 이름=값과 감싸는 낱말(그 옵션 · 옵션 값 · 숫자 값) · 셸 제어 낱말을 건너뛴 첫 낱말"""
+    i, wrap, value = 0, "", False
+    while i < len(words):
+        if value:  # 옵션 값(xargs -I {} · timeout -s KILL). 한 낱말만: env -u -u claude의 claude는 명령
+            value = False
+        elif name_of(words[i]) in WRAPS:
+            wrap = name_of(words[i])
+        elif (i or "=" in words[i]) and SKIP.fullmatch(words[i]):
+            value = words[i] in WRAP_VALUE.get(wrap, ())
+        else:
+            break
         i += 1
     return i
 
@@ -415,7 +433,6 @@ def targets(words: list) -> tuple[list, list]:
 
 
 LISTS = {"ls", "find", "echo", "printf"}  # 내놓는 글이 인자(경로)인 명령: 파이프 뒤 xargs가 받는다
-XARGS_VALUE = {"-n", "-P", "-L", "-s", "-d", "-E", "-a"}  # 값 한 낱말을 받는 xargs 옵션
 
 
 def fill(words: list, mark: str, values: list) -> list:

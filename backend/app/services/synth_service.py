@@ -584,8 +584,8 @@ class Synth:
                     if row_id(r) not in pick or r.get("list") == to:
                         out.append(r)
                         continue
-                    twin = next((t for t in [*out, *rows] if t is not r and t.get("list") == to and t["values"] == r["values"]
-                                 and row_id(t) not in pick), None)
+                    # 옮길 목록의 줄은 함께 골랐어도 그 자리에 남으니 짝이 된다
+                    twin = next((t for t in [*out, *rows] if t.get("list") == to and t["values"] == r["values"]), None)
                     if twin is None:
                         out.append(r | {"list": to})
                         continue

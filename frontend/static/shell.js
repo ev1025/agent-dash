@@ -79,6 +79,7 @@ function show() {
   if (screen !== prev.screen) $("dock-err").hidden = true;  // 다른 화면에서 막힌 요청의 줄(main.js)은 화면을 옮기면 닫는다
   drawHead();
   drawHome();
+  if (screen === "home" && prev.screen !== "home") poll();  // 들어올 때 새로 받는다: 방금 멈춘 작업이 도는 것으로 보이지 않게
   setMenu(false);
 }
 
@@ -548,6 +549,7 @@ $("flow-chk").addEventListener("change", () => arch.toggleFlow($("flow-chk").che
 document.addEventListener("visibilitychange", poll);
 document.addEventListener("visibilitychange", pollLimits);
 addEventListener("hashchange", show);
+matchMedia("(max-width: 760px)").addEventListener("change", () => setMenu(false));  // 메뉴를 연 채 넓어지면 가림막만 남는다
 setInterval(poll, POLL_MS);
 setInterval(pollLimits, LIMIT_MS);
 show();

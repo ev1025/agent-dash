@@ -306,6 +306,18 @@ def test_extract_failures(dc, env, monkeypatch, tmp_path):
     assert not keep(env).exists() and not work().exists() and not list((env.var / "docs").glob(".*"))
 
 
+def test_extract_breaks(tmp_path):
+    """칸 띄움(탭) · 문단 안 줄바꿈이 뽑은 글에 남는다(없으면 앞뒤 숫자가 한 숫자로 붙음)"""
+    parts = {"docx": ("word/document.xml", '<w:p><w:pPr><w:tabs><w:tab w:val="left" w:pos="9"/></w:tabs></w:pPr><w:r><w:t>100</w:t><w:tab/>'
+                      '<w:t>200</w:t><w:br w:type="textWrapping"/><w:t>300</w:t></w:r></w:p>', "100\t200\n300"),
+             "pptx": ("ppt/slides/slide1.xml", "<a:p><a:r><a:t>100</a:t></a:r><a:br><a:rPr/></a:br><a:r><a:t>200</a:t></a:r></a:p>", "100\n200"),
+             "hwpx": ("Contents/section0.xml", '<hp:p><hp:run><hp:t>100<hp:tab width="4"/>200<hp:lineBreak/>300</hp:t></hp:run></hp:p>', "100\t200\n300")}
+    for ext, (name, xml, want) in parts.items():
+        path = tmp_path / f"a.{ext}"
+        path.write_bytes(zipped({name: xml}))
+        assert public_docs.extract(path, ext)["text"] == want, ext
+
+
 @PDF
 def test_pdf_text(dc, env, monkeypatch, tmp_path):
     """4: 글 있는 PDF -> 글 · 표지 검사 / 글 없는 PDF -> 400 / pypdf를 못 불러오면 400"""
@@ -357,6 +369,16 @@ def test_names(dc, env):
     assert up(c, "한글_이름-1.txt", b"x", project="한글_과제-1").status_code == 201
     assert jobs.upload_name("a.docx") is None and jobs.upload_name("a.docx", ("docx",)) == "a.docx"  # 13: 확장자 인자
     assert jobs.upload_name("a.txt") == "a.txt" and jobs.upload_name("a.txt", ("docx",)) is None
+
+
+def test_upload_broken_record(dc, env):
+    """project.json을 읽지 못하면 올리기도 거절한다(빈 목록으로 덮으면 앞서 올린 자료 목록 · 등급이 사라짐)"""
+    assert up(dc, "a.txt", b"x").status_code == 201
+    record = keep(env) / "project.json"
+    record.write_text("{broken", encoding="utf-8")
+    r = up(dc, "a.txt", b"y")
+    assert r.status_code == 409 and "기록" in r.json()["detail"]
+    assert record.read_text(encoding="utf-8") == "{broken" and (keep(env) / "input" / "a.txt").read_bytes() == b"x"
 
 
 @PDF
@@ -1407,6 +1429,15 @@ def test_convert_docx(tmp_path):
     assert doc.sections[0].header.paragraphs[0].text == "남는 머리말"
     if shutil.which("soffice") is None:  # PC: PDF · 쪽 수 없이 문서만
         assert res["pages"] is None and res["files"] == ["p.docx"] and not (out / "p.pdf").exists()
+
+
+@DOCS
+def test_convert_control_chars(tmp_path):
+    """PDF에서 뽑거나 PPT에서 붙여 넣은 글의 제어 문자가 초안 · 표지에 있어도 만든다(XML에 못 쓰는 글자라 통째로 실패했음)"""
+    import docx
+    code, _, out = convert(tmp_path, {"01_a.md": "## 01 개요\n\n- 가\x0b나\x00다\n"}, toc="# 시험\x07 문서\n")
+    assert code == 0
+    assert [p.text for p in docx.Document(str(out / "p.docx")).paragraphs if p.text][-1] == "가 나다"
 
 
 @DOCS

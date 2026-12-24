@@ -469,7 +469,7 @@ function draw() {
   if (canvas.height !== H) canvas.height = H;
   canvas.style.setProperty("--ar", W / H);  // 그림 비율: main.css가 그림 자리 안에서 최대로(12-16 반응형)
   g.clearRect(0, 0, W, H);
-  if (pv) {  // 깊이 그림(렌더) 밖은 검게: main.css가 검은 곳에 도트 바탕을 비춘다(lighten)
+  if (pv) {  // 깊이 그림(렌더) 밖은 검게: 어두운 화면이면 main.css가 검은 곳에 도트 바탕을 비춘다(lighten)
     g.fillStyle = "#000";
     g.fillRect(0, 0, W, H);
   }
@@ -1277,7 +1277,7 @@ function drawRing(way = facing) {  // 고리 + 가운데 사람(지금 자세). 
   const r = c.getContext("2d"), mid = ringAt(0, 0), side = ringAt(90), low = ringAt(0), tip = ringAt(way, 0.82);
   r.scale(px, px);
   r.lineCap = r.lineJoin = "round";
-  r.strokeStyle = "#ffffff1c";
+  r.strokeStyle = "#8492a644";  // 밝은 · 어두운 화면 모두에서 보이는 회색
   r.lineWidth = 16;
   r.beginPath();
   r.ellipse(mid[0] * W, mid[1] * H, (side[0] - mid[0]) * W, (low[1] - mid[1]) * H, 0, 0, 7);

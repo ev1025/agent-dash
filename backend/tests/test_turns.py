@@ -1,4 +1,5 @@
 """턴 실행 · 기록 · 안전 검사 · 세션 · 동시 턴 상한 없음 · 이어받기 · 슬래시 · 화면 변환(가짜 claude)"""
+import asyncio
 import json
 import os
 import re
@@ -11,6 +12,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
+from starlette.requests import ClientDisconnect
 
 from app.core import config
 from app.services import turn_service as turns
@@ -1867,6 +1869,40 @@ def test_session_attachment_upload_and_validation(client, env, monkeypatch):
     assert up("big.txt", b"123456").status_code == 413
 
 
+def test_attachment_failures(client, env):
+    """저장 못 하는 폴더는 이유를 답하고, 끊긴 올리기는 조각 파일을 남기지 않고, 긴 이름도 저장된다"""
+    login(client, env)
+    sid = make_session(client)
+    up = lambda name: client.post(f"/api/sessions/{sid}/attachments", params={"name": name}, content=b"x", headers=ORIGIN)
+    root = env.work / ".agent_dash_uploads"
+    root.write_text("폴더가 아님", encoding="utf-8")  # 만들 수 없는 첨부 폴더(읽기 전용 작업 폴더와 같은 길)
+    r = up("a.txt")
+    assert r.status_code == 500 and "저장하지 못했습니다" in r.json()["detail"]
+    root.unlink()
+    (root / ".gitignore").mkdir(parents=True)
+    assert up("a.txt").status_code == 201
+    r = up("a" * 251 + ".txt")  # 앞에 붙는 9자까지 255바이트를 넘는다
+    assert r.status_code == 201 and r.json()["path"].endswith("a.txt") and Path(r.json()["path"]).is_file()
+
+    async def cut_off():
+        yield b"abc"
+        raise ClientDisconnect
+
+    with pytest.raises(ClientDisconnect):
+        asyncio.run(client.app.state.runner.save_attachment(sess(client, sid), "b.txt", cut_off()))
+    assert not list(root.rglob(".part-*"))
+
+
+def test_name_skips_attachment_list(client, env):
+    """첨부로 시작한 세션의 이름은 화면이 앞에 붙인 첨부 목록이 아니라 그 뒤 본문의 첫 줄"""
+    login(client, env)
+    for text, want in (("[첨부 파일]\n- /a/b.txt\n- /a/c.txt\n\n첨부 봐줘\n둘째 줄", "첨부 봐줘"), ("[첨부 파일]\n- /a/b.txt\n\n", "[첨부 파일]"),
+                       ("[첨부 파일] 이 무엇인지 알려 줘", "[첨부 파일] 이 무엇인지 알려 줘")):
+        sid = client.post("/api/sessions", json={}, headers=ORIGIN).json()["id"]
+        assert send(client, sid, text).status_code < 300
+        assert sess(client, sid).meta["name"] == want
+
+
 def test_engine_specific_modes_and_models(client, env):
     login(client, env)
     # Claude는 acceptEdits 허용 · accept-edits 거절
@@ -1972,6 +2008,48 @@ def test_handoff_hybrid_summary(tmp_path, monkeypatch):
     s_short.events = events[:4]
     short_prefix = runner._build_handoff_prefix(s_short)
     assert seen_prompts == [] and "질문 1" in short_prefix and "[이전 대화 핵심 요약" not in short_prefix
+
+
+def test_handoff_summary_failure_keeps_middle_turns(tmp_path, monkeypatch):
+    """두 번째 요약이 실패하면 옛 요약 + 최근 3턴이 아니라 원문 2만 자로(그 사이 턴이 빠지지 않게)"""
+    s = Session(tmp_path, dict(turns.NEW_META, id="s", work_dir=str(tmp_path)))
+    s.events = [{"kind": "user", "data": {"text": f"질문 {i}"}} for i in range(1, 9)]
+    (tmp_path / "summary.md").write_text("옛 요약(질문 1까지)", encoding="utf-8")
+    runner = turns.Runner.__new__(turns.Runner)
+    runner.cfg = {"claude_cmd": ["claude"]}
+
+    def slow(argv, **kwargs):
+        raise subprocess.TimeoutExpired(argv, 25)
+
+    monkeypatch.setattr(subprocess, "run", slow)
+    prefix = runner._build_handoff_prefix(s)
+    assert all(f"질문 {i}" in prefix for i in range(1, 9))
+
+
+def test_refused_send_does_not_summarize(client, env, monkeypatch):
+    """이어받기가 켜진 채 거절될 보내기(도는 중 · 슬래시)는 요약(claude 1회)을 돌리기 전에 거절한다"""
+    login(client, env)
+    sid = make_session(client)
+    settings(client, sid, handoff=True)
+    built = []
+    monkeypatch.setattr(turns.Runner, "_build_handoff_prefix", lambda self, s: built.append(1) or "")
+    assert send(client, sid, "/compact").status_code == 400 and not built
+    s = sess(client, sid)
+    s.set(status="running")
+    try:
+        assert send(client, sid).status_code == 409 and not built
+    finally:
+        s.set(status="idle")
+
+
+def test_unwritable_log_does_not_stop_boot(client, env):
+    """중단된 세션 하나의 기록을 쓰지 못해도(디스크 가득 · 권한) 상황판은 뜬다"""
+    login(client, env)
+    sid = make_session(client)
+    sess(client, sid).set(status="running")
+    (env.var / "sessions" / sid / "log.jsonl").mkdir()  # 읽기 · 쓰기가 OSError
+    with app_client(env) as c2:
+        assert sess(c2, sid).meta["status"] == "idle"
 
 
 def test_delete_archived_session(client, env):

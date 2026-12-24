@@ -467,7 +467,7 @@ label.up:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 .s-design header .steps a + a { margin-left: 18px; }
 .s-design header .steps a + a::before { content: "›"; position: absolute; left: -14px; color: var(--tx4); font-weight: 400; }
 .s-design header .steps a[aria-current="step"] { background: rgba(var(--ink), .1); color: var(--tx); }
-#synth.vperson:not([data-step="cond"]) #synth-canvas { mix-blend-mode: lighten; }
+[data-theme="dark"] #synth.vperson:not([data-step="cond"]) #synth-canvas { mix-blend-mode: lighten; }  /* 밝은 화면에서는 사람까지 묻혀 검은 바탕 그대로 */
 :is(#synth-mode, #synth-posture, #synth-sub, #synth-way, #synth-side) { flex-wrap: nowrap; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: var(--r); background: var(--code); }
 :is(#synth-mode, #synth-posture, #synth-sub, #synth-way, #synth-side) .optc { flex: 1 1 0; justify-content: center; padding: 0 4px; border-color: transparent; border-radius: var(--r-sm); background: none; font-size: var(--fs-4); white-space: nowrap; }
 :is(#synth-mode, #synth-posture, #synth-sub, #synth-way, #synth-side) .optc[aria-pressed="true"] { background: rgba(var(--ink), .12); color: var(--tx); }
@@ -921,7 +921,7 @@ body.is-dragging-tab, body.is-dragging-tab * { user-select: none !important; cur
 .card.bad summary { color: var(--bad); }
 .card pre { margin: 0 0 8px; padding: 8px; max-height: 50vh; overflow: auto; white-space: pre-wrap; border-radius: var(--r-sm); background: var(--card); color: var(--tx2); font-size: var(--fs-4); }
 .card p { margin: 0 0 8px; }
-.prompt-card { background: var(--card); border: 1px solid rgba(var(--ink), 0.09); border-radius: var(--r-md); padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; color: var(--tx); }
+.prompt-card { background: var(--card); border: 1px solid rgba(var(--ink), 0.09); border-radius: var(--r); padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; color: var(--tx); }
 .prompt-card.is-done { opacity: .62; background: var(--sub); }
 .prompt-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: var(--fs-4); font-weight: 600; color: var(--tx); }
 .prompt-state { font-size: var(--fs-6); font-weight: 500; color: var(--tx3); }

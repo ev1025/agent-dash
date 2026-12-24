@@ -27,7 +27,8 @@ AROUND = 20
 PER_PART = 5  # 한 부분에서 낱말마다 보이는 자리 수
 TAG = re.compile(r"<[^>]*>")
 ATTR = re.compile(r"=\s*(?:\"([^\"]*)\"|'([^']*)')")
-PARA_END = re.compile(r"</(?:w|a|hp):p>")
+PARA_END = re.compile(r"</(?:w|a|hp):p>|<(?:w|a|hp):(?:br|cr|lineBreak)\b[^>]*>")  # 문단 끝 · 문단 안 줄바꿈
+TAB = re.compile(r"<w:tab\s*/>|<hp:tab\b[^>]*>")  # 글의 탭(속성 있는 w:tab은 탭 자리 정의)
 BODY = {"docx": re.compile(r"word/(?:document|header\d*|footer\d*|footnotes|endnotes|comments)\.xml"),
         "pptx": re.compile(r"ppt/(?:slides|notesSlides)/[^/]+\.xml"),
         "hwpx": re.compile(r"Contents/section\d+\.xml")}
@@ -81,8 +82,8 @@ def decode(data: bytes) -> str:
 
 
 def plain(xml: str) -> str:
-    """문단 끝을 줄바꿈으로 바꾸고 태그를 지운 글"""
-    return html.unescape(TAG.sub("", PARA_END.sub("\n", xml)))
+    """문단 끝 · 줄바꿈 · 탭을 글자로 바꾸고 태그를 지운 글"""
+    return html.unescape(TAG.sub("", TAB.sub("\t", PARA_END.sub("\n", xml))))
 
 
 def from_zip(path: str, ext: str) -> dict:

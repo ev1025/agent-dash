@@ -165,6 +165,15 @@ def test_light_contrast():
     assert (p["--line"], p["--line2"]) == ("rgba(22, 34, 59, .18)", "rgba(22, 34, 59, .34)")
 
 
+def test_css_vars_defined():
+    """정하지 않은 변수를 쓰면 그 선언이 말없이 빠진다(대화 물음 칸 --r-md: 모서리가 각짐)"""
+    js = "\n".join(p.read_text(encoding="utf-8") for p in STATIC.rglob("*.js"))
+    for names in (("main.css", "docs.css"),):
+        css = "\n".join(map(read, names))
+        made = set(re.findall(r"(--[\w-]+)\s*:", css)) | set(re.findall(r'setProperty\("(--[\w-]+)"', js))
+        assert not set(re.findall(r"var\((--[\w-]+)\)", css)) - made, names
+
+
 def test_wait_color_is_not_warning():
     """승인 대기(사람 차례)는 경고와 다른 색(--wait): 밝은 화면의 경고색은 대비를 맞추면 갈색이라 상태 표시에는 쓰지 않는다.
     왼쪽 메뉴는 밝은 화면에서도 남색이라 제 상태 색을 두고(두 벌의 메뉴 바탕에서 대비 4.5 이상), 접은 메뉴의 테두리는 그 메뉴 아이콘 색"""

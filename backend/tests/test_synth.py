@@ -1166,6 +1166,18 @@ def test_pose_move(sc, env):
     assert [x.get("list") for x in used(env)] == ["b", "b"]  # 실패한 요청은 아무것도 안 바꿈
 
 
+def test_pose_move_merges_picked_twin(sc, env):
+    """옮길 목록에 이미 있는 같은 값의 줄까지 함께 골라도 한 줄로 합친다(같은 id의 카드 두 장이 되지 않게)"""
+    for name, wid in (("a", WORK), ("b", OTHER)):
+        sc.post("/api/synth/lists", json={"name": name}, headers=ORIGIN)
+        sc.post("/api/synth/save", json={"id": wid, "values": VALUES, "list": name}, headers=ORIGIN)
+    ids = [u["id"] for u in sc.get("/api/synth").json()["used"]]
+    for order in (ids, ids[::-1]):
+        r = sc.post("/api/synth/used/move", json={"ids": order, "to": "b"}, headers=ORIGIN)
+        assert [(u["work"], u["list"]) for u in r.json()["used"]] == [(OTHER, "b")] and len(used(env)) == 1
+        sc.post("/api/synth/save", json={"id": WORK, "values": VALUES, "list": "a"}, headers=ORIGIN)
+
+
 def test_pose_list_edit(sc, env):
     """조각 32 목록 이름 바꾸기 · 지우기: 이름을 바꾸면
     그 목록의 줄도 따라가고(순서 그대로), 지우면 그 목록의 자세까지 지운다(폴더처럼). to가 없으면 지우지 않는다"""

@@ -811,6 +811,16 @@ def test_restart_survives_bad_out_entry(env, tools, gone_entry):
     assert res["files"] == [{"path": "ok.txt", "size": 1}] and res["files_more"] is True
 
 
+def test_restart_survives_unwritable_record(env, tools):
+    """남은 작업 하나의 기록을 쓰지 못해도(디스크 가득 · 권한) 상황판은 뜨고 그 작업은 중단됨으로 보인다"""
+    folder = old_job(env, "a" * 32)
+    for name in ("meta.json.tmp", "result.json.tmp"):
+        (folder / name).mkdir()  # 이 자리에 쓰면 OSError
+    with app_client(env) as c:
+        login(c, env)
+        assert c.get("/api/jobs").json()["jobs"][0]["status"] == "interrupted"
+
+
 @LINUX
 def test_restart_kills_only_own_leftover_group(env, tools):
     mark = os.getpid() * 100 + 5

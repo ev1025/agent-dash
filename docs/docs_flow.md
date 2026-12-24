@@ -307,7 +307,7 @@ analyze(Opus, 프로젝트 세션) -> toc_gate(사람) -> draft(Opus, 같은 세
   - docx · pptx · hwpx: zip(항목 5,000개 · 푼 크기 합 200MiB 상한, 넘으면 오류). 본문 부분(docx `word/document.xml` · `header*` · `footer*` · `footnotes` · `endnotes` · `comments`, pptx `ppt/slides/*` · `ppt/notesSlides/*`, hwpx `Contents/section*.xml`)은 문단 끝(`</w:p>` · `</a:p>` · `</hp:p>`)을 줄바꿈으로 바꾸고 태그를 지운 뒤 `html.unescape` -> Claude에 줄 글. XML을 해석하지 않는다(정규식만, 개체 확장 없음)
   - pdf: pypdf로 쪽마다 글. pypdf가 없거나 글이 비면 오류
 - 표지를 찾는 글: 위 글 + 모든 XML 부분의 태그 지운 글 + 모든 속성 값(`="…"` · `='…'`)을 `html.unescape`한 것. 워터마크(VML `v:textpath`의 `string` 속성) · 민감도 레이블(`docProps/custom.xml`) · 문자 참조(`&#45824;`)까지 본다
-- 결과: 원본은 보관 폴더 `input/<이름>`(서식은 `template/`), 뽑은 글은 작업 폴더 `text/<이름>.txt`(늘 `.txt`를 붙임, 서식도 같은 자리: Claude가 서식의 제목 구성을 볼 수 있게)
+- 결과: 원본은 보관 폴더 `input/<이름>`(서식은 `template/`), 뽑은 글은 작업 폴더 `text/<이름>.txt`(늘 `.txt`를 붙임, 서식도 같은 자리: Claude가 서식의 제목 구성을 볼 수 있게). docx · pptx · hwpx의 탭과 문단 안 줄바꿈은 뽑은 글에도 남는다(없으면 앞뒤 숫자가 붙음). 글이 없는 txt · docx는 안내 없이 받는다
 - 저장은 한 묶음: 원본 옮기기 · 뽑은 글 · `project.json` 중 하나라도 실패하면 앞 단계를 지우고 500. 상황판이 뜰 때 남은 `.part`는 지운다
 
 ### 6.2 표지 낱말(`extract.py` `marks`, 상황판이 경로로 불러 요청 · 의견 · 요약 · 목차 · 초안 · 고친 글 검사에도 씀)
@@ -348,6 +348,7 @@ analyze(Opus, 프로젝트 세션) -> toc_gate(사람) -> draft(Opus, 같은 세
 ### 7.1 변환 도구(`tools/docs/convert.py`, 문서 docx)
 
 - 조각 5 약속대로 `<실행기> convert.py --config <작업>/job.json --out <작업>/out`
+- 초안 · 목차의 제어 문자는 빼고 만든다(`\x0b` · `\x0c`는 빈칸. XML에 못 쓰는 글자라 하나만 있어도 통째로 실패함). 모든 칸이 비었거나 `-`뿐인 표 줄은 구분 줄로 보아 빠진다
   - 등록 `jobs.DOCS`(`docs_convert`): 칸 `project`(`text`, 80자) · `slides`(`bool`) · 로고 · 팀 · 작성자(`COVER`, 발표 자료 만들기와 같은 칸), `gpu: False` · `threads: 1` · `net: False`(네트워크 끔) · `tmpfs`(LibreOffice 통신 파일 자리). 두 폴더(`fixed` `{"root", "store"}`, 로고 폴더 `logo_dir`도)는 `jobs.tools(cfg)`가 `cfg["docs_root"]` · `cfg["docs_store"]`로 만들고 요청으로는 넣지 못한다. 두 칸은 `core/config.py`의 `load`가 넣고 config로는 받지 않는다(보관 폴더가 `var/` 아래라 모듈 상수로 둘 수 없음)
   - 도구가 프로젝트 이름 규칙 · 두 폴더 있음을 다시 보고 아니면 종료 2. 두 폴더는 읽기만, 쓰기는 `out/` · `TMPDIR`
   - 순서: 초안 모으기(`draft/[0-9][0-9]_*.md` 이름 순, 빈 파일 건너뜀) -> docx(서식이 있으면 서식 사본, 없으면 `doc_look.py` 꼴, `docs/docs_deck.md`) -> `soffice --headless --convert-to pdf`(사용자 프로필은 작업마다 `TMPDIR` 아래, 시간 상한) -> 쪽 수 -> 장 그림 `pages/p-<n>.png`(`pdftoppm`, 긴 변 1280 · 200장까지) -> HTML -> 결과 줄 `{"result": {"pages", "files", "warnings", "inputs"}}`
@@ -431,7 +432,7 @@ analyze(Opus, 프로젝트 세션) -> toc_gate(사람) -> draft(Opus, 같은 세
 | 경로 | 받는 것 | 돌려줌 | 거절 |
 |---|---|---|---|
 | `GET /api/docs` | - | `projects`(이름 · `files` · `views`(볼 수 있는 파일, 300개까지) · 끝나지 않은 실행 `run` · `status` · 작성 중 `draft` · 실행 카드가 있는지 `ran`) · 넣어도 되는 등급 `grades` · 종류별 확장자 `exts` · 보관함 서식 `templates`(이름 · 크기) · `upload_max_mib` · `logo`(서버에 로고 파일 둘 다 있음) · `keys`(키마다 오늘 쓴 돈 · 상한) · `key_labels` | 401 |
-| `POST /api/docs/{project}/inputs?name=&kind=&grade=&confirm=` | 본문(파일 그대로, 50MiB까지) | 201, 파일 줄 | 400 제목 규칙 · 종류 · 등급(`secret`는 `SECRET`) · 받지 않는 형식 · 글 못 뽑음 · 뽑은 글 8MiB · 원문 합계 32MiB / 409 표지 낱말(`{msg, marks, mark_counts}`, `confirm=1`로 다시) · 같은 이름 · 같은 형식 서식이 이미 있음 · 그 프로젝트 실행이 도는 중 / 413 / 503 동시 글 뽑기 / 500 파일을 쓰지 못함 |
+| `POST /api/docs/{project}/inputs?name=&kind=&grade=&confirm=` | 본문(파일 그대로, 50MiB까지) | 201, 파일 줄 | 400 제목 규칙 · 종류 · 등급(`secret`는 `SECRET`) · 받지 않는 형식 · 글 못 뽑음 · 뽑은 글 8MiB · 원문 합계 32MiB / 409 표지 낱말(`{msg, marks, mark_counts}`, `confirm=1`로 다시) · 같은 이름 · 같은 형식 서식이 이미 있음 · 그 프로젝트 실행이 도는 중 · `project.json`을 읽지 못함(빈 목록으로 덮지 않게) / 413 / 503 동시 글 뽑기 / 500 파일을 쓰지 못함 |
 | `POST /api/docs/{project}/inputs/{name}/delete` | - | 200(원본 · 뽑은 글 · 목록 줄을 지움) | 404 / 409 도는 중 |
 | `GET /api/docs/{project}/inputs/{name}` | - | 올린 원본 받기(`application/octet-stream`) | 404 |
 | `GET /api/docs/{project}/inputs/view/{name}` | - | PDF만 화면 보기(첫 바이트 `%PDF-`, 주소 끝이 이름이라 PDF 창 제목이 파일 이름) | 404(목록에 없는 이름 · 링크 · PDF 아님) |
@@ -749,7 +750,7 @@ analyze(Opus, 프로젝트 세션) -> toc_gate(사람) -> draft(Opus, 같은 세
 - `docs.test.mjs`: 작성창(이름 한 칸 · 자동완성 없음 · 있는 이름은 올리기 · 실행 · 작성 중 남기기를 막음 · 이 작성창이 올려 만든 프로젝트만 칩 · 실행 · 장 수 1 ~ 200 · 비우면 `max_pages` 0 · PPT/DOCX에 따라 칸 이름 · 여러 파일 차례 · 표지 확인 · 칩 지우기 · [올리기]가 파일 칸을 비움), 작성 중(떠나면 남기고 비움 · `제목없음_` · 카드로 다시 채움 · 지우기 두 갈래 · 시작하면 지움), 승인 줄은 기다리는 단계에서만, 요약(문서 한 장 · 값 나누기 · 근거 줄 · 직접 고치기(글 칸 없이) · 추가 요청 답 · 자료 추가 · 자료 미리보기 · 카드 칸 스크롤), 목차 꼴(머리 · 절 머리 배지 · 다룰 내용 · 요청 조건 · 칩 이름), 초안(장 나누기 · 붙이기 · 그 자리 고치기), 디자인(장 그림 · 받기 · 버전), 저장(치기 · 벗어나기 · 답 직전 · 412면 더 저장 안 함 · 닫는 칸의 저장 실패와 되살림)
 - `test_cite.py`: 근거 자리 찾기(번호 제목 · 쪽 범위 · 둘레 · 낱말로 찾기 · 빈 바닥), 두 길의 404 · 422, poppler가 있으면 진짜 PDF(PC는 건너뜀)
 - `inplace.test.mjs`: 안 고치면 글자 그대로, 고친 줄만 바뀜, 새 항목 · 지운 항목, 값 표, 하위 줄 · 이름 없는 글머리 · 칩 칸(읽기만) · 늘 글머리
-- `runs.test.mjs`: 목록 묶음 · 접기, `route("")`은 `list` · `new`는 `new` · id는 `run`, 탭 고르기, 승인 줄 글, 다시 요청이 보내는 답, `hold`면 [고친 초안 반영], 답 직전 저장이 실패하면 보내지 않음, [프로젝트 삭제] 보임 조건
+- `runs.test.mjs`: 목록 묶음 · 접기, `route("")`은 `list` · `new`는 `new` · id는 `run`, 탭 고르기, 승인 줄 글, 다시 요청이 보내는 답, `hold`면 [고친 초안 반영], 답 직전 저장이 실패하면 보내지 않음, [프로젝트 삭제] 보임 조건, 받지 못한 작업(지워진 주소)이면 작업 칸을 숨김
 - `model.test.mjs`: `docsInput`(형태 · 서식 유무 · 가장 높은 등급 · 파일 없음)
 - `test_ui_docs.py`: 작성창 칸 차례, 작업 칸 차례(제목 줄 -> 단계 탭 -> 단계 칸 -> 승인 줄 -> 진행 기록), [목록] 고리 두 곳 · 좁은 창 규칙 · 옛 가로 줄 규칙 없음, 요약 칸만 스크롤(넓은 창 규칙, 좁은 창에는 없음), 승인 줄 단추 높이, 표지 줄, `docs.css` 연결 · 새 색 없음
 - `test_web.py`: 정적 파일 목록 · 장 그림 주소 꼴 · `execCommand` 허용 줄 · 모든 `/api` 경로의 쿠키와 출처 검사

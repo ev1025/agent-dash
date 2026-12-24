@@ -864,11 +864,15 @@ class Jobs:
             pid = m.get("pid")
             killed = kill_if_same(pid, m.get("pid_start"), m.get("pid_cmd"), group=True)
             files, more = scan_files(job.dir / "out")
-            job.add("result", {"files": files, "files_more": more, "result": None})  # 화면이 지금까지의 파일 링크를 낸다
-            job.add("job", {"state": "interrupted", "killed_pid": pid if killed else None})
             end = {"status": "interrupted", "ended": now_iso()}
-            job.set(**end, pid=None, pid_start=None, pid_cmd=None)
-            write_result(job.dir, result_doc(m, end, files, more, None))
+            # 작업 하나의 기록을 못 쓰더라도(디스크 가득 · 권한) 상황판은 뜨게. set은 메모리 값을 먼저 바꾼다
+            with contextlib.suppress(OSError):
+                job.add("result", {"files": files, "files_more": more, "result": None})  # 화면이 지금까지의 파일 링크를 낸다
+                job.add("job", {"state": "interrupted", "killed_pid": pid if killed else None})
+            with contextlib.suppress(OSError):
+                job.set(**end, pid=None, pid_start=None, pid_cmd=None)
+            with contextlib.suppress(OSError):
+                write_result(job.dir, result_doc(m, end, files, more, None))
         for part in (*self.uploads.glob(".*.part"), *self.backgrounds.glob(".*.part")):  # 올리는 도중 상황판이 죽어 남은 임시 파일
             with contextlib.suppress(OSError):
                 part.unlink()

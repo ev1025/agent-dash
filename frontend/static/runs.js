@@ -22,6 +22,7 @@ const GATE = { toc_gate: ["요청 사항", "수정 요청", "승인하고 초안
 let data = null;     // 마지막 목록(GET /api/workflows)
 let chosen = null;   // 보고 있는 실행 id(작업 페이지)
 let last = null;     // 고른 실행 조회가 마지막에 받은 실행(목록에 아직 없는 막 시작한 실행도)
+let lost = null;     // 열었으나 한 번도 못 받은 실행 id(지워진 작업의 주소 · 끊김): 앞 작업의 이름 · 단추를 남기지 않게 작업 칸을 숨김
 let after = 0;       // 받은 마지막 기록 번호(seq)
 let steps = new Map();  // 노드 -> 마지막 step 기록(단계 목록)
 let curFlow = null;  // 고른 실행의 흐름(목록 밖으로 밀려난 실행도 상세의 flow로)
@@ -104,7 +105,7 @@ function place() {  // 고른 줄 표시 · 고른 작업이 있을 때만 오�
     if (on && c.ariaCurrent !== "true") c.scrollIntoView?.({ block: "nearest", inline: "nearest" });  // 긴 목록에서도 고른 작업이 보이게
     c.ariaCurrent = on ? "true" : null;
   }
-  view.hidden = !chosen;
+  view.hidden = !chosen || chosen === lost;
 }
 
 function drawList() {
@@ -273,6 +274,8 @@ async function poll() {  // 고른 실행: 칸이 펼쳐지고 탭이 보일 때
   const r = await send(`/api/runs/${encodeURIComponent(id)}?after=${after}`, {}, "실행 상태를 받지 못했습니다(연결 확인)");
   if (id !== chosen) return;  // 그사이 다른 실행을 골랐다
   if (!r) {
+    if (last?.id !== id) lost = id;
+    place();
     pollTimer = setTimeout(poll, 5000);
     return;
   }
@@ -285,6 +288,11 @@ async function poll() {  // 고른 실행: 칸이 펼쳐지고 탭이 보일 때
   }
   drawRun(d.run, curFlow);
   last = d.run;
+  if (lost === id) {
+    lost = null;
+    place();
+    say("");
+  }
   const next = data && withChosen(patchRun(data.runs, d.run), d.run);
   if (next && next !== data.runs) {  // 목록 줄 상태 · 단계도 머리글과 같이
     data.runs = next;
