@@ -78,6 +78,7 @@ FastAPI 프로세스 하나가 대화 · 게이트 · 작업 · 워크플로를 
 ### 2.1 전체 구조
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 260}}}%%
 flowchart TD
     DEV["PC · 휴대폰 브라우저"]
     SOCK["유닉스 소켓<br/>SSH 터널로만 접속"]
@@ -109,6 +110,7 @@ flowchart TD
 ### 2.2 워크플로 예: 문서 만들기
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 260}}}%%
 flowchart TD
     UP["자료 올리기<br/>등급 표지 검사"]
     SUM["요약<br/>Claude"]
